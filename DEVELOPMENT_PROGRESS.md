@@ -38,9 +38,9 @@
 | --- | --- | --- | --- | --- |
 | **0** | Architecture & Workspace Inspection | Dec 21 | **Done** | Inspected workspace, verified stack compatibility, created `ARCHITECTURE.md`, `DEVELOPMENT_PROGRESS.md`, `.gitignore` |
 | **1** | Project Foundation | Dec 22 | **Done (Neon `.env` pending)** | Monorepo scaffolded: Next.js 16.5.3 + Django 5.2.20 + Channels 4.3.2 + `/api/health` + CORS + `.env.example` + tests passing |
-| **2** | Design System & Brand Assets | Dec 22 | **Next — awaiting approval** | Midnight Cricket tokens, optimized WebP assets, UI primitives, Framer Motion setup |
-| **3** | Landing & Authentication UI | Dec 22 | Pending | Landing, Login, Registration with Zod/RHF & animations |
-| **4** | Database Architecture | Dec 22 | Pending | All models, constraints, indexes, migrations, schema tests |
+| **2** | Design System & Brand Assets | Dec 22 | **Done** | Midnight Cricket tokens + light theme, WebP assets (`18MB → 507KB`), UI primitives, Framer Motion `<MotionConfig>` |
+| **3** | Landing & Authentication UI | Dec 22 | **Done** | Landing (`/`), Login (`/login`), Register (`/register`) with RHF + Zod, password strength meter, stadium backdrop |
+| **4** | Database Architecture | Dec 22 | **Next — awaiting approval** | All models, constraints, indexes, migrations, schema tests |
 | **5** | Authentication Backend | Dec 22 | Pending | Signup, Login, SimpleJWT, FAN/ADMIN permissions, tests |
 | **6** | External Team & Player Integration | Dec 22 | Pending | Inspect `cricketdata.org` free tier, provider adapter, sync & directory pages (secondary) |
 | **7** | Cricket Simulator & Scoring Engine | Dec 23 | Pending | `demo` match, pure scoring engine, `run_simulator` command, admin toggle, tests |
@@ -70,4 +70,11 @@
 - Created `.env.example`, `backend/.env.example`, `frontend/.env.example`, and `README.md`.
 - Verified: `manage.py check` (0 issues), `manage.py test core` (3/3 passed), `RedisPubSubChannelLayer` & `ProtocolTypeRouter` import cleanly, `npm run lint` & `npm run build` passed, and `.gitignore` verified via `git check-ignore`.
 - Remaining user step before live DB check: copy `backend/.env.example` to `backend/.env`, insert Neon PostgreSQL `DATABASE_URL` + `DJANGO_SECRET_KEY`, and run `manage.py migrate`.
-- Next step: Await user review & approval for **Stage 2 — Design System & Brand Assets**.
+### Stage 2 & Stage 3 — 2026-12-22
+- Installed `lucide-react`, `framer-motion`, `clsx`, `tailwind-merge`, `react-hook-form`, `zod`, and `@hookform/resolvers` (0 vulnerabilities).
+- Optimized all 3 original images from `assests/` (kept untouched) into `frontend/public/assets/` WebP via `sharp`: `18.01 MB → 506.6 KB (-97.2%)`, symmetrically cropped `logo.webp` (`816×238`, `33.8 KB`).
+- Implemented centralized **Midnight Cricket** design tokens + accessible complementary light theme in `frontend/app/globals.css` (`@theme inline`), fonts (`Plus Jakarta Sans` + `JetBrains Mono`), `AppProviders` (`MotionConfig reducedMotion="user"` + hydration-safe `useSyncExternalStore` theme state), UI primitives (`Button`, `Input`, `Card`, `Badge`, `Skeleton`, `BrandLogo`, `ThemeToggle`), and responsive `Navbar` / `Footer`.
+- Built Landing (`/`) with honest preview badges, Login (`/login`), and Register (`/register`) with RHF + Zod validation, live 4-segment password strength indicator (`useWatch`), show/hide toggles, and `services/auth.ts` wired to `/api/auth/login` & `/api/auth/signup` (honest 404 message until Stage 5).
+- Fixed ESLint 10 `react-hooks/set-state-in-effect` error in `app-providers.tsx` using `useSyncExternalStore`.
+- Created walkthrough & interview prep doc `docs/STAGE_2_3_PREPARATION.md` (22 Q&As).
+- Next step: Await user review & approval for **Stage 4 — Database Architecture**.
