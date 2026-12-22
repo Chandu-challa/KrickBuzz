@@ -5,10 +5,12 @@ export interface AuthUser {
   email: string;
   name: string;
   role: "FAN" | "ADMIN";
+  created_at?: string;
 }
 
 export interface AuthResponse {
   token: string;
+  refresh?: string;
   user: AuthUser;
 }
 
@@ -24,12 +26,10 @@ export interface LoginPayload {
 }
 
 /**
- * Auth API client wired to the mandatory assessment contract:
+ * Auth API client wired to the Django SimpleJWT backend:
  *   POST /api/auth/login
  *   POST /api/auth/signup
- *
- * Backend implementation arrives in Stage 5.
- * Never bypasses errors or fabricates a logged-in session.
+ *   GET  /api/auth/me
  */
 export function loginRequest(payload: LoginPayload): Promise<AuthResponse> {
   return apiRequest<AuthResponse>("/api/auth/login", {
@@ -43,4 +43,24 @@ export function signupRequest(payload: SignupPayload): Promise<AuthResponse> {
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export function getMeRequest(token: string): Promise<{ user: AuthUser }> {
+  return apiRequest<{ user: AuthUser }>("/api/auth/me", {
+    method: "GET",
+    token,
+    cache: "no-store",
+  });
+}
+
+/** Extract a readable message from DRF serializer error objects (e.g. { password: [...] }). */
+export function formatAuthError(data: unknown, fallback: string): string {
+  if (!data || typeof data !== "object") return fallback;
+  const record = data as Record<string, unknown>;
+  if (typeof record.detail === "string") return record.detail;
+  for (const val of Object.values(record)) {
+    if (Array.isArray(val) && typeof val[0] === "string") return val[0];
+    if (typeof val === "string") return val;
+  }
+  return fallback;
 }

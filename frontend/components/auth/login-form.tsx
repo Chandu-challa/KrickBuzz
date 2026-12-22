@@ -14,10 +14,11 @@ import {
   LockKeyhole,
   Mail,
 } from "lucide-react";
+import { saveAuthSession } from "@/lib/auth-storage";
 import { cn } from "@/lib/utils";
 import { loginSchema, type LoginInput } from "@/lib/validators/auth";
 import { ApiError } from "@/services/api";
-import { loginRequest } from "@/services/auth";
+import { formatAuthError, loginRequest } from "@/services/auth";
 
 export function LoginForm() {
   const [showPassword, setShowPassword] = React.useState(false);
@@ -48,20 +49,21 @@ export function LoginForm() {
         email: values.email,
         password: values.password,
       });
+      saveAuthSession({
+        token: response.token,
+        refresh: response.refresh,
+        user: response.user,
+      });
       setFormSuccess(
-        `Welcome back, ${response.user.name}. Redirecting to your match centre...`
+        `Signed in as ${response.user.name} (${response.user.role}). Match centre home arrives in Stage 8.`
       );
     } catch (err: unknown) {
       setShakeKey((k) => k + 1);
       if (err instanceof ApiError) {
-        if (err.status === 404) {
-          setFormError(
-            "Authentication endpoint (/api/auth/login) is not active yet. It will be implemented in Stage 5."
-          );
-        } else if (err.status === 401) {
+        if (err.status === 401) {
           setFormError("Invalid email or password. Please try again.");
         } else {
-          setFormError(err.message);
+          setFormError(formatAuthError(err.data, err.message));
         }
       } else {
         setFormError(

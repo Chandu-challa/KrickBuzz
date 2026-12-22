@@ -16,6 +16,7 @@ import {
   Mail,
   UserRound,
 } from "lucide-react";
+import { saveAuthSession } from "@/lib/auth-storage";
 import { cn } from "@/lib/utils";
 import {
   getPasswordStrength,
@@ -23,7 +24,7 @@ import {
   type RegisterInput,
 } from "@/lib/validators/auth";
 import { ApiError } from "@/services/api";
-import { signupRequest } from "@/services/auth";
+import { formatAuthError, signupRequest } from "@/services/auth";
 
 export function RegisterForm() {
   const [showPassword, setShowPassword] = React.useState(false);
@@ -82,21 +83,22 @@ export function RegisterForm() {
         email: values.email,
         password: values.password,
       });
+      saveAuthSession({
+        token: response.token,
+        refresh: response.refresh,
+        user: response.user,
+      });
       setFormSuccess(
-        `Account created for ${response.user.name}. You can now sign in.`
+        `Account created for ${response.user.name} (${response.user.role}). You are signed in and ready.`
       );
       reset();
     } catch (err: unknown) {
       setShakeKey((k) => k + 1);
       if (err instanceof ApiError) {
-        if (err.status === 404) {
-          setFormError(
-            "Registration endpoint (/api/auth/signup) is not active yet. It will be implemented in Stage 5."
-          );
-        } else if (err.status === 409) {
+        if (err.status === 409) {
           setFormError("An account with this email already exists.");
         } else {
-          setFormError(err.message);
+          setFormError(formatAuthError(err.data, err.message));
         }
       } else {
         setFormError(

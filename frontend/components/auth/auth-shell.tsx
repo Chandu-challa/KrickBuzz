@@ -126,7 +126,7 @@ export function AuthShell({
 
               <p className="flex items-center gap-1.5 text-[11px] text-[#74869B]">
                 <ShieldCheck className="h-3.5 w-3.5 text-[#00D68F]/80" aria-hidden="true" />
-                Protected by server-side JWT &amp; role verification (Stage 5)
+                Protected by server-side JWT &amp; role verification
               </p>
             </div>
           </aside>

@@ -40,9 +40,9 @@
 | **1** | Project Foundation | Dec 22 | **Done (Neon `.env` pending)** | Monorepo scaffolded: Next.js 16.5.3 + Django 5.2.20 + Channels 4.3.2 + `/api/health` + CORS + `.env.example` + tests passing |
 | **2** | Design System & Brand Assets | Dec 22 | **Done** | Midnight Cricket tokens + light theme, WebP assets (`18MB → 507KB`), UI primitives, Framer Motion `<MotionConfig>` |
 | **3** | Landing & Authentication UI | Dec 22 | **Done** | Landing (`/`), Login (`/login`), Register (`/register`) with RHF + Zod, password strength meter, stadium backdrop |
-| **4** | Database Architecture | Dec 22 | **Next — awaiting approval** | All models, constraints, indexes, migrations, schema tests |
-| **5** | Authentication Backend | Dec 22 | Pending | Signup, Login, SimpleJWT, FAN/ADMIN permissions, tests |
-| **6** | External Team & Player Integration | Dec 22 | Pending | Inspect `cricketdata.org` free tier, provider adapter, sync & directory pages (secondary) |
+| **4** | Database Architecture | Dec 22 | **Done (Neon `.env` pending)** | All 9 models, unique/check constraints, indexes, migrations, 10 schema integrity tests passing |
+| **5** | Authentication Backend | Dec 22 | **Done** | Custom `User`, SimpleJWT signup/login/me/admin-check, RBAC (`IsAdminRole`), 9 auth tests passing, frontend wired |
+| **6** | External Team & Player Integration | Dec 22 | **Next — awaiting approval** | Inspect `cricketdata.org` free tier, provider adapter, sync & directory pages (secondary) |
 | **7** | Cricket Simulator & Scoring Engine | Dec 23 | Pending | `demo` match, pure scoring engine, `run_simulator` command, admin toggle, tests |
 | **8** | Match APIs & Scoreboard UI | Dec 23 | Pending | `/api/matches`, `/balls?since=`, scoreboard API & Match Centre UI |
 | **9** | Django Channels & WebSockets | Dec 24 | Pending | `/ws?matchId=demo&since=`, zero-gap replay, reconnect/duplicate/gap tests |
@@ -77,4 +77,11 @@
 - Built Landing (`/`) with honest preview badges, Login (`/login`), and Register (`/register`) with RHF + Zod validation, live 4-segment password strength indicator (`useWatch`), show/hide toggles, and `services/auth.ts` wired to `/api/auth/login` & `/api/auth/signup` (honest 404 message until Stage 5).
 - Fixed ESLint 10 `react-hooks/set-state-in-effect` error in `app-providers.tsx` using `useSyncExternalStore`.
 - Created walkthrough & interview prep doc `docs/STAGE_2_3_PREPARATION.md` (22 Q&As).
-- Next step: Await user review & approval for **Stage 4 — Database Architecture**.
+### Stage 4 & Stage 5 — 2026-12-22
+- Installed `djangorestframework-simplejwt` `5.5.1` (`pyjwt` `2.15.1`) and updated `backend/requirements.txt`.
+- Implemented all Stage 4 models with DB-enforced constraints and indexes: `accounts.User` (`FAN`/`ADMIN`, normalized email), `teams.Team`, `teams.TeamPlayer` (`UNIQUE(team, player, season)`), `players.Player`, `matches.Match` (string PK `"demo"`, distinct teams), `matches.Innings` (integer `legal_balls`, `wickets <= 10`, derived `overs_display` & `current_run_rate`), `matches.Ball` (`UNIQUE(match, seq)`, `total_runs = batter_runs + extras_runs`, replay & over indexes), `predictions.Prediction` (`UNIQUE(user, match, innings, over_number)`), and `chat.ChatMessage` (rate-limit & match history indexes).
+- Registered all models in Django Admin and generated initial migrations for all 6 apps.
+- Implemented Stage 5 auth backend: default-deny DRF `IsAuthenticated` + `JWTAuthentication`, `IsAdminRole`/`IsFanOrAdmin` permissions, `POST /api/auth/signup` (forces `FAN`, `409` duplicate email with `IntegrityError` safety), `POST /api/auth/login`, `GET /api/auth/me`, and `GET /api/auth/admin-check`.
+- Wired frontend `lib/auth-storage.ts`, `services/auth.ts`, `login-form.tsx`, and `register-form.tsx` to real JWT API responses and DRF error formatting.
+- Created `docs/STAGE_4_5_PREPARATION.md` (18 interview Q&As).
+- Next step: Await user review & approval for **Stage 6** (or prioritize core live-match Stages 7–9 if desired).
