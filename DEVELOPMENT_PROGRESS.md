@@ -1,0 +1,73 @@
+# KRIKBUZZ LIVE — Development Progress
+
+**Assessment:** India AI Open Round 2 — Full Stack Developer  
+**Deadline:** 27 December 2026, 11:59 PM IST  
+**Repository:** `https://github.com/Chandu-challa/KrickBuzz.git` (`main`)
+
+---
+
+## Locked Architectural Decisions (2026-12-21)
+
+| # | Area | Decision |
+| --- | --- | --- |
+| 1 | Python | Python **3.12** in dedicated `backend/.venv` (existing Python 3.15 untouched) |
+| 2 | Database | **Neon PostgreSQL** (free tier: 100 CU-hrs/mo, 1 GB storage, 5 min scale-to-zero) |
+| 3 | Redis | **Upstash Redis** (free tier: 500k cmds/mo; use `RedisPubSubChannelLayer` to reduce idle polling) |
+| 4 | AI Provider | **Google Gemini API** (`google-genai` SDK) behind swappable provider abstraction |
+| 5 | Cricket Data API | Secondary priority — no key confirmed yet; investigate free tier during Stage 6 |
+| 6 | Brand Assets | Keep originals untouched in `assests/`; copy & optimize to WebP in `frontend/public/assets/` |
+| 7 | `Task.txt` | Excluded from Git via `.gitignore` |
+| 8 | Git Workflow | Commits managed via GitHub Desktop |
+
+---
+
+## Environment Readiness Check (2026-12-21)
+
+- [x] Node.js `v26.15.0` / npm `11.21.3` installed (verified with Next.js `16.5.3`)
+- [x] Python `3.12.10 (64-bit)` installed & isolated venv created at `backend/.venv/`
+- [x] Original brand assets inspected in `assests/` (`Logo.png`, `Herosection.png`, `LoginBackground.png` — 2688×1512, ~18 MB total)
+- [ ] **Action needed from user:** Copy `backend/.env.example` → `backend/.env`, add Neon PostgreSQL `DATABASE_URL` and `DJANGO_SECRET_KEY`, and run `manage.py migrate`
+- [ ] **Action needed before Stage 9:** Provide Upstash Redis `REDIS_URL` (`rediss://...`) in `backend/.env`
+- [ ] **Action needed before Stage 12:** Provide `GEMINI_API_KEY` in `backend/.env`
+
+---
+
+## Stage Tracker
+
+| Stage | Title | Target Date | Status | Notes |
+| --- | --- | --- | --- | --- |
+| **0** | Architecture & Workspace Inspection | Dec 21 | **Done** | Inspected workspace, verified stack compatibility, created `ARCHITECTURE.md`, `DEVELOPMENT_PROGRESS.md`, `.gitignore` |
+| **1** | Project Foundation | Dec 22 | **Done (Neon `.env` pending)** | Monorepo scaffolded: Next.js 16.5.3 + Django 5.2.20 + Channels 4.3.2 + `/api/health` + CORS + `.env.example` + tests passing |
+| **2** | Design System & Brand Assets | Dec 22 | **Next — awaiting approval** | Midnight Cricket tokens, optimized WebP assets, UI primitives, Framer Motion setup |
+| **3** | Landing & Authentication UI | Dec 22 | Pending | Landing, Login, Registration with Zod/RHF & animations |
+| **4** | Database Architecture | Dec 22 | Pending | All models, constraints, indexes, migrations, schema tests |
+| **5** | Authentication Backend | Dec 22 | Pending | Signup, Login, SimpleJWT, FAN/ADMIN permissions, tests |
+| **6** | External Team & Player Integration | Dec 22 | Pending | Inspect `cricketdata.org` free tier, provider adapter, sync & directory pages (secondary) |
+| **7** | Cricket Simulator & Scoring Engine | Dec 23 | Pending | `demo` match, pure scoring engine, `run_simulator` command, admin toggle, tests |
+| **8** | Match APIs & Scoreboard UI | Dec 23 | Pending | `/api/matches`, `/balls?since=`, scoreboard API & Match Centre UI |
+| **9** | Django Channels & WebSockets | Dec 24 | Pending | `/ws?matchId=demo&since=`, zero-gap replay, reconnect/duplicate/gap tests |
+| **10** | Predictions & Leaderboard | Dec 24 | Pending | Bucket predictions, locking, exact=10/adj=3 scoring, leaderboard & tests |
+| **11** | Chat & Moderation | Dec 25 | Pending | Rate limit (5/10s), AI moderation, HTTP 422 rejection, real-time chat & tests |
+| **12** | AI Integration & Evaluation | Dec 25 | Pending | Async commentary, Ask the Match (DB-grounded), fallback, 15+ Q `AI_EVALUATION_REPORT.md` |
+| **13** | Full Product Integration | Dec 25 | Pending | Connect all pages, loading/empty/error states, accessibility, animations |
+| **14** | Testing, Security & Performance | Dec 26 | Pending | Full suite, security audit, 10/50/100 client tests, `PERFORMANCE_TEST_REPORT.md` |
+| **15** | Deployment & Submission | Dec 26–27 | Pending | Vercel + Railway + Neon + Upstash, live smoke tests, final README & walkthrough prep |
+
+---
+
+## Stage Log
+
+### Stage 0 — 2026-12-21
+- Inspected `f:\250445\KrickBuzz` (`Task.txt`, `.gitattributes`, `assests/`, `.git/config`).
+- Checked local runtimes (`py` 3.15.3, Node v26.15.0, npm 11.21.3; missing Postgres/Redis/Docker/Python 3.12/Git CLI).
+- Verified compatibility for Node 26 + Next.js, Python 3.12 + Django 5.2 LTS + Channels 4.2 + Psycopg 3, Neon free tier limits, Upstash Redis free tier limits (`RedisPubSubChannelLayer` guidance), `google-genai` SDK, and Render vs Railway vs VPS deployment options.
+- Created `.gitignore`, `ARCHITECTURE.md`, and `DEVELOPMENT_PROGRESS.md`.
+### Stage 1 — 2026-12-22
+- Installed Python 3.12.10 venv (`backend/.venv`) with Django `5.2.20`, DRF `3.18.3`, `django-cors-headers` `4.9.0`, `channels` `4.3.2`, `channels-redis` `4.3.0`, `daphne` `4.2.3`, `psycopg[binary,pool]` `3.3.10`, and `python-dotenv` `1.2.4` (all clean wheels, zero build errors).
+- Built `backend/config/` (`settings.py`, `urls.py`, `asgi.py`, `wsgi.py`), `backend/core/` (`GET /api/health` + 3 passing tests), and 8 empty domain app scaffolds (`accounts`, `teams`, `players`, `matches`, `predictions`, `chat`, `ai_services`, `realtime`).
+- Scaffolded `frontend/` via `create-next-app` (`next` `16.5.3`, `react` `19.3.1`, Tailwind CSS `4.3.3`, TypeScript `^5`, 0 vulnerabilities) with `lib/config.ts`, `services/api.ts`, and `components/health-status-card.tsx`.
+- Fixed `frontend/.gitignore` to allow committing `frontend/.env.example` while ignoring `frontend/.env.local`.
+- Created `.env.example`, `backend/.env.example`, `frontend/.env.example`, and `README.md`.
+- Verified: `manage.py check` (0 issues), `manage.py test core` (3/3 passed), `RedisPubSubChannelLayer` & `ProtocolTypeRouter` import cleanly, `npm run lint` & `npm run build` passed, and `.gitignore` verified via `git check-ignore`.
+- Remaining user step before live DB check: copy `backend/.env.example` to `backend/.env`, insert Neon PostgreSQL `DATABASE_URL` + `DJANGO_SECRET_KEY`, and run `manage.py migrate`.
+- Next step: Await user review & approval for **Stage 2 — Design System & Brand Assets**.
