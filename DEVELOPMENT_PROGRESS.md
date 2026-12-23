@@ -42,8 +42,8 @@
 | **3** | Landing & Authentication UI | Dec 22 | **Done** | Landing (`/`), Login (`/login`), Register (`/register`) with RHF + Zod, password strength meter, stadium backdrop |
 | **4** | Database Architecture | Dec 22 | **Done (Neon `.env` pending)** | All 9 models, unique/check constraints, indexes, migrations, 10 schema integrity tests passing |
 | **5** | Authentication Backend | Dec 22 | **Done** | Custom `User`, SimpleJWT signup/login/me/admin-check, RBAC (`IsAdminRole`), 9 auth tests passing, frontend wired |
-| **6** | External Team & Player Integration | Dec 22 | **Next — awaiting approval** | Inspect `cricketdata.org` free tier, provider adapter, sync & directory pages (secondary) |
-| **7** | Cricket Simulator & Scoring Engine | Dec 23 | Pending | `demo` match, pure scoring engine, `run_simulator` command, admin toggle, tests |
+| **6** | External Team & Player Integration | Dec 22 | **Done** | Verified `cricketdata.org` free tier (100 hits/day), provider ABC, idempotent sync, `seed_directory`, `/api/teams` & `/api/players`, ADMIN `/sync`, frontend directory pages, 6 tests |
+| **7** | Cricket Simulator & Scoring Engine | Dec 23 | **Next — awaiting approval** | `demo` match, pure scoring engine, `run_simulator` command, admin toggle, tests |
 | **8** | Match APIs & Scoreboard UI | Dec 23 | Pending | `/api/matches`, `/balls?since=`, scoreboard API & Match Centre UI |
 | **9** | Django Channels & WebSockets | Dec 24 | Pending | `/ws?matchId=demo&since=`, zero-gap replay, reconnect/duplicate/gap tests |
 | **10** | Predictions & Leaderboard | Dec 24 | Pending | Bucket predictions, locking, exact=10/adj=3 scoring, leaderboard & tests |
@@ -84,4 +84,10 @@
 - Implemented Stage 5 auth backend: default-deny DRF `IsAuthenticated` + `JWTAuthentication`, `IsAdminRole`/`IsFanOrAdmin` permissions, `POST /api/auth/signup` (forces `FAN`, `409` duplicate email with `IntegrityError` safety), `POST /api/auth/login`, `GET /api/auth/me`, and `GET /api/auth/admin-check`.
 - Wired frontend `lib/auth-storage.ts`, `services/auth.ts`, `login-form.tsx`, and `register-form.tsx` to real JWT API responses and DRF error formatting.
 - Created `docs/STAGE_4_5_PREPARATION.md` (18 interview Q&As).
-- Next step: Await user review & approval for **Stage 6** (or prioritize core live-match Stages 7–9 if desired).
+### Stage 6 — 2026-12-22
+- Verified `cricketdata.org` (CricAPI v1) live documentation: free tier is 100 hits/day with 25-record offset pagination.
+- Built provider abstraction (`teams/providers/base.py`), `CricketDataProvider` adapter (`teams/providers/cricketdata.py`), idempotent sync service (`teams/services.py`), and `seed_directory` management command (5 original clubs + fictional demo squads, zero fabricated career stats).
+- Added public paginated/searchable `GET /api/teams`, `/api/teams/{id}`, `/api/players`, `/api/players/{id}` (with `prefetch_related` & `Count` annotation) and ADMIN-only `POST /api/teams/sync` (`401`/`403`/`503`/`502`/`200`).
+- Built Next.js directory pages: `/teams`, `/teams/[id]`, `/players`, `/players/[id]` and linked them in `Navbar`.
+- Created `docs/STAGE_6_PREPARATION.md` (8 interview Q&As).
+- Next step: Await approval for **Stage 7 — Cricket Simulator & Scoring Engine** (and Stage 8 Match APIs & Scoreboard UI).

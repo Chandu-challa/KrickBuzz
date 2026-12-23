@@ -72,10 +72,7 @@ class User(AbstractBaseUser, PermissionsMixin):
 
     class Meta:
         ordering = ["-created_at"]
-        indexes = [
-            models.Index(fields=["email"], name="idx_user_email"),
-            models.Index(fields=["role"], name="idx_user_role"),
-        ]
+        # email (unique=True) and role (db_index=True) are already indexed automatically.
 
     def save(self, *args, **kwargs):
         if self.email:

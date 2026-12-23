@@ -32,7 +32,7 @@ export function RegisterForm() {
   const [focusedField, setFocusedField] = React.useState<string>("");
   const [formError, setFormError] = React.useState<string | null>(null);
   const [formSuccess, setFormSuccess] = React.useState<string | null>(null);
-  const [shakeKey, setShakeKey] = React.useState(0);
+  const [isShaking, setIsShaking] = React.useState(false);
 
   const {
     register,
@@ -93,7 +93,7 @@ export function RegisterForm() {
       );
       reset();
     } catch (err: unknown) {
-      setShakeKey((k) => k + 1);
+      setIsShaking(true);
       if (err instanceof ApiError) {
         if (err.status === 409) {
           setFormError("An account with this email already exists.");
@@ -110,10 +110,10 @@ export function RegisterForm() {
 
   return (
     <form
-      key={shakeKey}
       onSubmit={handleSubmit(onSubmit)}
+      onAnimationEnd={() => setIsShaking(false)}
       noValidate
-      className={cn("space-y-3", formError && "kb-animate-shake")}
+      className={cn("space-y-2.5", isShaking && "kb-animate-shake")}
     >
       {/* Full Name */}
       <div className="space-y-1">
@@ -387,7 +387,7 @@ export function RegisterForm() {
       <button
         type="submit"
         disabled={isSubmitting}
-        className="kb-shimmer-trigger group relative mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#00D68F] text-sm font-bold text-[#041B13] shadow-[0_10px_28px_-8px_rgba(0,214,143,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#00e297] hover:shadow-[0_14px_34px_-8px_rgba(0,214,143,0.6)] disabled:cursor-not-allowed disabled:opacity-65"
+        className="kb-auth-submit kb-shimmer-trigger group relative mt-1.5 flex h-10 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl text-[13px] font-bold transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-65"
       >
         <span
           aria-hidden="true"
@@ -427,8 +427,23 @@ export function RegisterForm() {
         </div>
       )}
 
-      <div className="border-t border-white/10 pt-3.5 text-center">
-        <p className="text-xs text-[#A9B8CA]">
+      <div className="space-y-2.5 border-t border-white/10 pt-3 text-center">
+        <div className="grid grid-cols-2 gap-2">
+          <Link
+            href="/teams"
+            className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D6E4F0] transition-colors hover:border-[#00D68F]/40 hover:text-[#00D68F]"
+          >
+            Browse Teams
+          </Link>
+          <Link
+            href="/players"
+            className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D6E4F0] transition-colors hover:border-[#00D68F]/40 hover:text-[#00D68F]"
+          >
+            Browse Players
+          </Link>
+        </div>
+
+        <p className="text-[11.5px] text-[#A9B8CA]">
           Already have an account?{" "}
           <Link
             href="/login"

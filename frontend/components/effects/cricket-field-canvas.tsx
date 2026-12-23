@@ -53,6 +53,14 @@ interface CricketSeamParticle {
   alpha: number;
 }
 
+interface CrowdFlash {
+  x: number;
+  y: number;
+  life: number;
+  duration: number;
+  size: number;
+}
+
 /**
  * Cricket-specific ambient broadcast canvas (Hawk-Eye / Wagon Wheel inspired):
  * - Subtle 30-yard oval, boundary rope & central pitch strip overlay
@@ -87,6 +95,8 @@ export function CricketFieldCanvas({
     let ripples: BoundaryRipple[] = [];
     let motes: DustMote[] = [];
     let balls: CricketSeamParticle[] = [];
+    let flashes: CrowdFlash[] = [];
+    let flashTimer = 0.2;
 
     const mouse = { x: -9999, y: -9999, active: false };
 
@@ -127,6 +137,48 @@ export function CricketFieldCanvas({
 
       arcs = [];
       ripples = [];
+      flashes = [];
+    };
+
+    const drawDataWaves = (now: number) => {
+      // Faint flowing telemetry sine-waves in upper-right stadium sky
+      ctx.save();
+      const baseY = height * 0.28;
+      for (let w = 0; w < 4; w++) {
+        ctx.beginPath();
+        const amp = 14 + w * 5;
+        const freq = 0.0042 + w * 0.0006;
+        const phase = now * (0.00055 + w * 0.00012) + w * 1.1;
+        for (let x = width * 0.45; x <= width; x += 18) {
+          const y = baseY + w * 12 + Math.sin(x * freq + phase) * amp;
+          if (x === width * 0.45) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle =
+          w === 0
+            ? `rgba(0, 214, 143, ${0.11 * alphaScale})`
+            : `rgba(148, 224, 200, ${0.055 * alphaScale})`;
+        ctx.lineWidth = w === 0 ? 1.2 : 0.85;
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    const spawnCrowdFlash = () => {
+      if (flashes.length >= 6) return;
+      // Bias camera flashes to the left/right curved stadium stands
+      const leftSide = Math.random() < 0.5;
+      const x = leftSide
+        ? width * (0.03 + Math.random() * 0.24)
+        : width * (0.72 + Math.random() * 0.25);
+      const y = height * (0.44 + Math.random() * 0.34);
+      flashes.push({
+        x,
+        y,
+        life: 0,
+        duration: 0.42 + Math.random() * 0.35,
+        size: 3 + Math.random() * 5,
+      });
     };
 
     const spawnShotArc = () => {
@@ -326,8 +378,33 @@ export function CricketFieldCanvas({
 
       ctx.clearRect(0, 0, width, height);
 
-      // 1. Subtle broadcast field oval + 30-yard circle + pitch strip
+      // 1. Subtle broadcast field oval + 30-yard circle + pitch strip + telemetry waves
       drawFieldOverlay(now);
+      drawDataWaves(now);
+
+      // 1b. Distant camera flashes across tiered crowd stands
+      flashTimer -= dt;
+      if (flashTimer <= 0) {
+        spawnCrowdFlash();
+        flashTimer = 0.45 + Math.random() * 0.9;
+      }
+      for (let i = flashes.length - 1; i >= 0; i--) {
+        const f = flashes[i];
+        f.life += dt;
+        if (f.life >= f.duration) {
+          flashes.splice(i, 1);
+          continue;
+        }
+        const env = Math.sin((f.life / f.duration) * Math.PI);
+        const fg = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.size * 2.2);
+        fg.addColorStop(0, `rgba(255, 255, 255, ${0.75 * env * alphaScale})`);
+        fg.addColorStop(0.45, `rgba(180, 245, 225, ${0.28 * env * alphaScale})`);
+        fg.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, f.size * 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
 
       // 2. Soft cursor radar spotlight
       if (mouse.active) {

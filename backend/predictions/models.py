@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.db import models
+from django.db.models import Q
 
 
 class Prediction(models.Model):
@@ -33,6 +34,14 @@ class Prediction(models.Model):
             models.UniqueConstraint(
                 fields=["user", "match", "innings", "over_number"],
                 name="unique_user_match_inn_over_pred",
+            ),
+            models.CheckConstraint(
+                condition=Q(innings__gte=1),
+                name="pred_innings_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(over_number__gte=1),
+                name="pred_over_number_gte_1",
             ),
         ]
         indexes = [

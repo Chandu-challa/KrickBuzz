@@ -22,10 +22,12 @@ import { formatAuthError, loginRequest } from "@/services/auth";
 
 export function LoginForm() {
   const [showPassword, setShowPassword] = React.useState(false);
+  const [rememberMe, setRememberMe] = React.useState(true);
+  const [showForgotInfo, setShowForgotInfo] = React.useState(false);
   const [focusedField, setFocusedField] = React.useState<string>("");
   const [formError, setFormError] = React.useState<string | null>(null);
   const [formSuccess, setFormSuccess] = React.useState<string | null>(null);
-  const [shakeKey, setShakeKey] = React.useState(0);
+  const [isShaking, setIsShaking] = React.useState(false);
 
   const {
     register,
@@ -43,22 +45,26 @@ export function LoginForm() {
   const onSubmit = async (values: LoginInput) => {
     setFormError(null);
     setFormSuccess(null);
+    setShowForgotInfo(false);
 
     try {
       const response = await loginRequest({
         email: values.email,
         password: values.password,
       });
-      saveAuthSession({
-        token: response.token,
-        refresh: response.refresh,
-        user: response.user,
-      });
+      saveAuthSession(
+        {
+          token: response.token,
+          refresh: response.refresh,
+          user: response.user,
+        },
+        rememberMe
+      );
       setFormSuccess(
-        `Signed in as ${response.user.name} (${response.user.role}). Match centre home arrives in Stage 8.`
+        `Signed in as ${response.user.name} (${response.user.role}). Match centre launches in Stage 8.`
       );
     } catch (err: unknown) {
-      setShakeKey((k) => k + 1);
+      setIsShaking(true);
       if (err instanceof ApiError) {
         if (err.status === 401) {
           setFormError("Invalid email or password. Please try again.");
@@ -75,16 +81,16 @@ export function LoginForm() {
 
   return (
     <form
-      key={shakeKey}
       onSubmit={handleSubmit(onSubmit)}
+      onAnimationEnd={() => setIsShaking(false)}
       noValidate
-      className={cn("space-y-3.5", formError && "kb-animate-shake")}
+      className={cn("space-y-3", isShaking && "kb-animate-shake")}
     >
       {/* Email Glass Field */}
       <div className="space-y-1">
         <div
           className={cn(
-            "kb-glass-field flex items-center gap-3 rounded-xl px-3.5 py-2.5",
+            "kb-glass-field flex items-center gap-2.5 rounded-xl px-3 py-2",
             focusedField === "email" && "kb-glass-field-focused",
             errors.email && "kb-glass-field-error"
           )}
@@ -109,7 +115,7 @@ export function LoginForm() {
               autoComplete="email"
               placeholder="fan@example.com"
               aria-invalid={Boolean(errors.email)}
-              className="kb-glass-input mt-0.5 block w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-white placeholder:text-[#74869B]/70 focus:outline-none"
+              className="kb-glass-input mt-0.5 block w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-white placeholder:text-[#74869B]/75 focus:outline-none"
               {...emailField}
               onFocus={() => setFocusedField("email")}
               onBlur={(e) => {
@@ -120,7 +126,7 @@ export function LoginForm() {
           </div>
         </div>
         {errors.email && (
-          <p role="alert" className="px-1 text-xs font-medium text-[#FF6B79]">
+          <p role="alert" className="px-1 text-[11px] font-medium leading-tight text-[#FF6B79]">
             {errors.email.message}
           </p>
         )}
@@ -130,7 +136,7 @@ export function LoginForm() {
       <div className="space-y-1">
         <div
           className={cn(
-            "kb-glass-field flex items-center gap-3 rounded-xl px-3.5 py-2.5",
+            "kb-glass-field flex items-center gap-2.5 rounded-xl px-3 py-2",
             focusedField === "password" && "kb-glass-field-focused",
             errors.password && "kb-glass-field-error"
           )}
@@ -155,7 +161,7 @@ export function LoginForm() {
               autoComplete="current-password"
               placeholder="Enter your password"
               aria-invalid={Boolean(errors.password)}
-              className="kb-glass-input mt-0.5 block w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-white placeholder:text-[#74869B]/70 focus:outline-none"
+              className="kb-glass-input mt-0.5 block w-full border-0 bg-transparent p-0 text-[13.5px] font-medium text-white placeholder:text-[#74869B]/75 focus:outline-none"
               {...passwordField}
               onFocus={() => setFocusedField("password")}
               onBlur={(e) => {
@@ -178,27 +184,60 @@ export function LoginForm() {
           </button>
         </div>
         {errors.password && (
-          <p role="alert" className="px-1 text-xs font-medium text-[#FF6B79]">
+          <p role="alert" className="px-1 text-[11px] font-medium leading-tight text-[#FF6B79]">
             {errors.password.message}
           </p>
         )}
       </div>
 
-      {/* Shimmer Submit Button */}
+      {/* Remember me & Forgot password */}
+      <div className="flex items-center justify-between gap-2 px-0.5 text-xs">
+        <label className="inline-flex cursor-pointer select-none items-center gap-2 text-[#A9B8CA]">
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            className="h-3.5 w-3.5 rounded border-white/25 bg-[#081525] accent-[#00D68F]"
+          />
+          Remember me
+        </label>
+        <button
+          type="button"
+          onClick={() => setShowForgotInfo((v) => !v)}
+          className="cursor-pointer font-medium text-[#00D68F] transition-opacity hover:underline"
+        >
+          Forgot password?
+        </button>
+      </div>
+
+      {showForgotInfo && (
+        <div
+          role="status"
+          className="rounded-xl border border-[#F5B942]/30 bg-[#F5B942]/10 p-2.5 text-[11.5px] leading-relaxed text-[#F5B942]"
+        >
+          Self-service password reset is not enabled in this demo build. Please
+          register a new fan account or contact the site administrator.
+        </div>
+      )}
+
+      {/* Radiant Emerald Gradient Submit Button */}
       <button
         type="submit"
         disabled={isSubmitting}
-        className="kb-shimmer-trigger group relative mt-2 flex h-12 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl bg-[#00D68F] text-sm font-bold text-[#041B13] shadow-[0_10px_28px_-8px_rgba(0,214,143,0.48)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#00e297] hover:shadow-[0_14px_34px_-8px_rgba(0,214,143,0.6)] disabled:cursor-not-allowed disabled:opacity-65"
+        className="kb-auth-submit kb-shimmer-trigger group relative flex h-10 w-full cursor-pointer items-center justify-center gap-2 overflow-hidden rounded-xl text-[13px] font-bold transition-all duration-200 hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-65"
       >
         <span
           aria-hidden="true"
           className="kb-btn-shimmer pointer-events-none absolute inset-0 -translate-x-full"
         />
         {isSubmitting && (
-          <Loader2 className="relative z-10 h-4 w-4 animate-spin" aria-hidden="true" />
+          <Loader2
+            className="relative z-10 h-4 w-4 animate-spin"
+            aria-hidden="true"
+          />
         )}
         <span className="relative z-10">
-          {isSubmitting ? "Signing in..." : "Sign In"}
+          {isSubmitting ? "Signing in..." : "Sign In to Live Centre"}
         </span>
         {!isSubmitting && (
           <ArrowRight
@@ -208,13 +247,16 @@ export function LoginForm() {
         )}
       </button>
 
-      {/* Feedback Banners */}
+      {/* Error / Verified Status Banner */}
       {formError && (
         <div
           role="alert"
           className="flex items-start gap-2.5 rounded-xl border border-[#FF5364]/35 bg-[#FF5364]/12 p-3 text-xs leading-relaxed text-[#FF98A2]"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5364]" aria-hidden="true" />
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-[#FF5364]"
+            aria-hidden="true"
+          />
           <span>{formError}</span>
         </div>
       )}
@@ -229,8 +271,24 @@ export function LoginForm() {
         </div>
       )}
 
-      <div className="border-t border-white/10 pt-4 text-center">
-        <p className="text-xs text-[#A9B8CA]">
+      {/* Quick Directory Access & Sign Up Link */}
+      <div className="space-y-2.5 border-t border-white/10 pt-3 text-center">
+        <div className="grid grid-cols-2 gap-2">
+          <Link
+            href="/teams"
+            className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D6E4F0] transition-colors hover:border-[#00D68F]/40 hover:text-[#00D68F]"
+          >
+            Browse Teams
+          </Link>
+          <Link
+            href="/players"
+            className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D6E4F0] transition-colors hover:border-[#00D68F]/40 hover:text-[#00D68F]"
+          >
+            Browse Players
+          </Link>
+        </div>
+
+        <p className="text-[11.5px] text-[#A9B8CA]">
           New to KRIKBUZZ LIVE?{" "}
           <Link
             href="/register"

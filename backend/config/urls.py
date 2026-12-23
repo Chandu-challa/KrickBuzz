@@ -4,9 +4,15 @@ from django.contrib import admin
 from django.urls import include, path
 
 from core.views import health_check
+from players.views import PlayerListView
+from teams.views import TeamListView
 
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/health", health_check, name="api-health"),
     path("api/auth/", include("accounts.urls")),
+    path("api/teams", TeamListView.as_view(), name="teams-list-noslash"),
+    path("api/teams/", include("teams.urls")),
+    path("api/players", PlayerListView.as_view(), name="players-list-noslash"),
+    path("api/players/", include("players.urls")),
 ]

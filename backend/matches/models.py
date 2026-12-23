@@ -57,6 +57,10 @@ class Match(models.Model):
                 condition=~Q(team_a=F("team_b")),
                 name="match_distinct_teams",
             ),
+            models.CheckConstraint(
+                condition=Q(overs_limit__gte=1),
+                name="match_overs_limit_gte_1",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -102,6 +106,10 @@ class Innings(models.Model):
             models.CheckConstraint(
                 condition=~Q(batting_team=F("bowling_team")),
                 name="innings_distinct_teams",
+            ),
+            models.CheckConstraint(
+                condition=Q(innings_number__gte=1),
+                name="innings_number_gte_1",
             ),
         ]
 
@@ -218,6 +226,14 @@ class Ball(models.Model):
             models.CheckConstraint(
                 condition=Q(total_runs=F("batter_runs") + F("extras_runs")),
                 name="ball_total_runs_sum",
+            ),
+            models.CheckConstraint(
+                condition=Q(seq__gte=1),
+                name="ball_seq_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=Q(over_number__gte=1),
+                name="ball_over_number_gte_1",
             ),
         ]
         indexes = [

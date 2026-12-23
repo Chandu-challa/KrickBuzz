@@ -159,3 +159,43 @@ class DatabaseSchemaIntegrityTests(TestCase):
             text="What a shot!",
         )
         self.assertEqual(msg.moderation_status, ChatMessage.ModerationStatus.APPROVED)
+
+    def test_ball_rejects_zero_seq_or_over_number(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Ball.objects.create(
+                    match=self.match,
+                    innings=self.innings,
+                    seq=0,
+                    over_number=1,
+                    ball_in_over=1,
+                )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Ball.objects.create(
+                    match=self.match,
+                    innings=self.innings,
+                    seq=1,
+                    over_number=0,
+                    ball_in_over=1,
+                )
+
+    def test_prediction_rejects_zero_over_or_innings(self):
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Prediction.objects.create(
+                    user=self.user,
+                    match=self.match,
+                    innings=0,
+                    over_number=1,
+                    bucket=Prediction.Bucket.LOW,
+                )
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                Prediction.objects.create(
+                    user=self.user,
+                    match=self.match,
+                    innings=1,
+                    over_number=0,
+                    bucket=Prediction.Bucket.LOW,
+                )

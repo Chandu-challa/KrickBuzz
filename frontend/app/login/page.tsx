@@ -14,8 +14,10 @@ export default function LoginPage() {
       eyebrow="Welcome Back"
       title="Sign in to your account"
       subtitle="Enter your credentials to join the live match centre."
-      panelTitle="Every ball live. Every stat verified."
-      panelSubtitle="Real-time ball-by-ball commentary, zero-gap WebSocket replay, over predictions, and grounded Gemini AI insights — all in one Midnight Cricket hub."
+      headlineLine1="Every ball"
+      headlineHighlight1="live."
+      headlineLine2="Every stat"
+      headlineHighlight2="verified."
     >
       <LoginForm />
     </AuthShell>

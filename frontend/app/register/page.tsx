@@ -14,7 +14,10 @@ export default function RegisterPage() {
       eyebrow="Join the Crowd"
       title="Create your fan account"
       subtitle="Predict overs, climb the leaderboard, and ask the match AI."
-      panelTitle="Step into the match centre."
+      headlineLine1="Step into the"
+      headlineHighlight1="live"
+      headlineLine2="match"
+      headlineHighlight2="centre."
       panelSubtitle="Create a free fan account to submit over predictions, climb the live leaderboard, and join moderated fan chat during every ball."
       wide
     >
