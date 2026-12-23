@@ -4,6 +4,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from core.views import health_check
+from matches.views import MatchListView
 from players.views import PlayerListView
 from teams.views import TeamListView
 
@@ -15,4 +16,6 @@ urlpatterns = [
     path("api/teams/", include("teams.urls")),
     path("api/players", PlayerListView.as_view(), name="players-list-noslash"),
     path("api/players/", include("players.urls")),
+    path("api/matches", MatchListView.as_view(), name="matches-list-noslash"),
+    path("api/matches/", include("matches.urls")),
 ]

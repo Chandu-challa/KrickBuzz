@@ -15,10 +15,10 @@ import {
 } from "@/lib/auth-storage";
 
 const navLinks = [
-  { href: "/#live", label: "Live Preview" },
+  { href: "/matches/demo", label: "Live Match" },
+  { href: "/matches", label: "Matches" },
   { href: "/teams", label: "Teams" },
   { href: "/players", label: "Players" },
-  { href: "/#features", label: "Features" },
 ];
 
 export function Navbar() {
