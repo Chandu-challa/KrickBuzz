@@ -1,12 +1,18 @@
-"""URL routes for Match APIs and ADMIN simulator control."""
+"""URL routes for Match APIs, predictions, leaderboard, chat, and simulator control."""
 
 from django.urls import path
 
+from chat.views import MatchChatView
 from matches.views import (
     MatchBallsView,
     MatchDetailView,
     MatchListView,
     MatchSimulateView,
+)
+from predictions.views import (
+    MatchLeaderboardView,
+    MatchMyPredictionsView,
+    MatchPredictionCreateView,
 )
 
 urlpatterns = [
@@ -14,4 +20,8 @@ urlpatterns = [
     path("<str:match_id>", MatchDetailView.as_view(), name="matches-detail"),
     path("<str:match_id>/balls", MatchBallsView.as_view(), name="matches-balls"),
     path("<str:match_id>/simulate", MatchSimulateView.as_view(), name="matches-simulate"),
+    path("<str:match_id>/predictions", MatchPredictionCreateView.as_view(), name="matches-predictions"),
+    path("<str:match_id>/predictions/me", MatchMyPredictionsView.as_view(), name="matches-predictions-me"),
+    path("<str:match_id>/leaderboard", MatchLeaderboardView.as_view(), name="matches-leaderboard"),
+    path("<str:match_id>/chat", MatchChatView.as_view(), name="matches-chat"),
 ]

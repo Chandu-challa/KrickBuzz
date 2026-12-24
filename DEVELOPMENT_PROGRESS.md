@@ -46,9 +46,9 @@
 | **7** | Cricket Simulator & Scoring Engine | Dec 23 | **Done** | Pure scoring engine (`matches/scoring.py`), atomic `record_delivery` + `on_commit` broadcast hook, `seed_demo_match`, `run_simulator` worker, ADMIN `/simulate` |
 | **8** | Match APIs & Scoreboard UI | Dec 23 | **Done** | `GET /api/matches`, `GET /api/matches/{id}`, `/balls?since={seq}`, `/matches` Hub & flagship `/matches/[id]` Match Centre UI |
 | **9** | Django Channels & WebSockets | Dec 23 | **Done** | `/ws?matchId=demo&since=`, zero-gap replay + buffer + client dedupe/backoff/gap recovery, 6/6 WS tests passing |
-| **10** | Predictions & Leaderboard | Dec 24 | **Next — awaiting approval** | Bucket predictions, locking, exact=10/adj=3 scoring, leaderboard & tests |
-| **11** | Chat & Moderation | Dec 25 | Pending | Rate limit (5/10s), AI moderation, HTTP 422 rejection, real-time chat & tests |
-| **12** | AI Integration & Evaluation | Dec 25 | Pending | Async commentary, Ask the Match (DB-grounded), fallback, 15+ Q `AI_EVALUATION_REPORT.md` |
+| **10** | Predictions & Leaderboard | Dec 24 | **Done** | `POST /predictions` (locking, `409` dup, `400` late), auto over scoring (`10`/`3`/`0` incl. extras), `GET /leaderboard`, live WS broadcast, Framer Motion `layout` UI, 6 tests |
+| **11** | Chat & Moderation | Dec 24 | **Done** | `GET/POST /chat`, 5-msg/10s rate limit (`429`), moderation (`422` reject, never broadcast), WS live delivery, AI hook ready for Stage 12, 6 tests |
+| **12** | AI Integration & Evaluation | Dec 25 | **Next — awaiting approval** | Async commentary, Ask the Match (DB-grounded), fallback, 15+ Q `AI_EVALUATION_REPORT.md` |
 | **13** | Full Product Integration | Dec 25 | Pending | Connect all pages, loading/empty/error states, accessibility, animations |
 | **14** | Testing, Security & Performance | Dec 26 | Pending | Full suite, security audit, 10/50/100 client tests, `PERFORMANCE_TEST_REPORT.md` |
 | **15** | Deployment & Submission | Dec 26–27 | Pending | Vercel + Railway + Neon + Upstash, live smoke tests, final README & walkthrough prep |
@@ -102,4 +102,9 @@
 - Built resilient frontend hook `hooks/use-match-socket.ts` (cursor replay, dedupe, gap-detection REST catch-up, exponential backoff + jitter) and integrated live WS status badge into `MatchCentre`.
 - Verified all 6 Channels WebSocket tests pass in `6.3s` (20-ball stream, multi-client `< 1s`, disconnect/reconnect replay, duplicate suppression, concurrent buffer race test, invalid param/token rejections).
 - Created `docs/STAGE_9_PREPARATION.md` anchored to Mandatory Walkthrough Question 1.
-- Next step: Await approval for **Stage 10 — Predictions & Leaderboard (15 pts)**.
+### Stage 10 & Stage 11 — 2026-12-24
+- Implemented Stage 10 backend (`predictions/services.py`, `serializers.py`, `views.py`): pre-over locking even on illegal first deliveries (`400`), duplicate prevention (`409` + DB `UNIQUE`), automatic scoring inside `record_delivery()` summing all extras (`10`/`3`/`0`), and post-commit live leaderboard broadcast via `broadcast_match_event()`.
+- Implemented Stage 11 backend (`chat/moderation.py`, `services.py`, `serializers.py`, `views.py`): 5-msg/10s rate limit (`429`), deterministic local safety rules + safe optional AI moderation hook (`422` reject, audit-logged `REJECTED`, never broadcast), isolated from ball pipeline.
+- Built frontend `PredictionsPanel`, `LeaderboardPanel` (`layout` rank animation + `AnimatedCounter`), and `ChatPanel` using centralized `AppIcon`, wired into live `MatchCentre` & `useMatchSocket`.
+- Created `docs/STAGE_10_11_PREPARATION.md` (7 interview Q&As).
+- Next step: Await approval for **Stage 12 — AI Integration & Evaluation (18 pts!)**.

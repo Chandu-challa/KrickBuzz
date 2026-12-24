@@ -1,0 +1,66 @@
+import { apiRequest } from "@/services/api";
+import type {
+  ChatMessageItem,
+  LeaderboardEntry,
+  MyPredictionsResponse,
+  PredictionBucket,
+  PredictionRecord,
+} from "@/types/social";
+
+export function submitPrediction(
+  matchId: string,
+  payload: { innings: number; over: number; bucket: PredictionBucket },
+  token: string
+): Promise<{ prediction: PredictionRecord }> {
+  return apiRequest<{ prediction: PredictionRecord }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function fetchMyPredictions(
+  matchId: string,
+  token: string
+): Promise<MyPredictionsResponse> {
+  return apiRequest<MyPredictionsResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions/me`,
+    { token, cache: "no-store" }
+  );
+}
+
+export function fetchLeaderboard(
+  matchId: string
+): Promise<{ match_id: string; leaderboard: LeaderboardEntry[] }> {
+  return apiRequest(
+    `/api/matches/${encodeURIComponent(matchId)}/leaderboard`,
+    { cache: "no-store" }
+  );
+}
+
+export function fetchChatMessages(
+  matchId: string
+): Promise<{ messages: ChatMessageItem[] }> {
+  return apiRequest<{ messages: ChatMessageItem[] }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    { cache: "no-store" }
+  );
+}
+
+export function postChatMessage(
+  matchId: string,
+  text: string,
+  token: string
+): Promise<{ message: ChatMessageItem }> {
+  return apiRequest<{ message: ChatMessageItem }>(
+    `/api/matches/${encodeURIComponent(matchId)}/chat`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify({ text }),
+    }
+  );
+}

@@ -4,6 +4,7 @@ import * as React from "react";
 import { config } from "@/lib/config";
 import { fetchBallsSince } from "@/services/matches";
 import type { BallEvent } from "@/types/match";
+import type { ChatMessageItem, LeaderboardEntry } from "@/types/social";
 
 export type SocketStatus = "connecting" | "live" | "reconnecting" | "offline";
 
@@ -18,6 +19,8 @@ interface UseMatchSocketOptions {
   enabled: boolean;
   onBall: (ball: BallEvent, meta: BallMeta) => void;
   onGapRecovered?: (balls: BallEvent[]) => void;
+  onLeaderboard?: (entries: LeaderboardEntry[]) => void;
+  onChatMessage?: (message: ChatMessageItem) => void;
 }
 
 /**
@@ -35,12 +38,16 @@ export function useMatchSocket({
   enabled,
   onBall,
   onGapRecovered,
+  onLeaderboard,
+  onChatMessage,
 }: UseMatchSocketOptions): { status: SocketStatus } {
   const [status, setStatus] = React.useState<SocketStatus>("connecting");
 
   const lastSeqRef = React.useRef(initialLastSeq);
   const onBallRef = React.useRef(onBall);
   const onGapRef = React.useRef(onGapRecovered);
+  const onLeaderboardRef = React.useRef(onLeaderboard);
+  const onChatRef = React.useRef(onChatMessage);
 
   React.useEffect(() => {
     lastSeqRef.current = Math.max(lastSeqRef.current, initialLastSeq);
@@ -49,7 +56,9 @@ export function useMatchSocket({
   React.useEffect(() => {
     onBallRef.current = onBall;
     onGapRef.current = onGapRecovered;
-  }, [onBall, onGapRecovered]);
+    onLeaderboardRef.current = onLeaderboard;
+    onChatRef.current = onChatMessage;
+  }, [onBall, onGapRecovered, onLeaderboard, onChatMessage]);
 
   React.useEffect(() => {
     if (!enabled) return;
@@ -143,6 +152,18 @@ export function useMatchSocket({
 
             lastSeqRef.current = incomingSeq;
             onBallRef.current(data as BallEvent, { isReplay: isReplaying });
+            return;
+          }
+
+          if (data.type === "leaderboard" && "leaderboard" in data) {
+            onLeaderboardRef.current?.(
+              (data as { leaderboard: LeaderboardEntry[] }).leaderboard
+            );
+            return;
+          }
+
+          if (data.type === "chat" && "id" in data) {
+            onChatRef.current?.(data as ChatMessageItem);
           }
         } catch {
           // Ignore malformed frames safely.

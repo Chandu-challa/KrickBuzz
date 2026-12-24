@@ -7,15 +7,15 @@ import {
   AlertCircle,
   ArrowLeft,
   Bot,
-  MessageSquare,
   Pause,
   Play,
   Radio,
   StepForward,
-  Trophy,
-  Zap,
 } from "lucide-react";
 import { BroadcastEventOverlay } from "@/components/matches/broadcast-event-overlay";
+import { ChatPanel } from "@/components/matches/chat-panel";
+import { LeaderboardPanel } from "@/components/matches/leaderboard-panel";
+import { PredictionsPanel } from "@/components/matches/predictions-panel";
 import { AnimatedCounter } from "@/components/motion/animated-counter";
 import { AppIcon } from "@/components/ui/app-icon";
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +30,9 @@ import {
   fetchBallsSince,
   fetchMatchDetail,
 } from "@/services/matches";
+import { fetchChatMessages, fetchLeaderboard } from "@/services/social";
 import type { BallEvent, MatchDetailResponse } from "@/types/match";
+import type { ChatMessageItem, LeaderboardEntry } from "@/types/social";
 
 type TabId = "commentary" | "scorecard" | "predictions" | "leaderboard" | "chat" | "ask";
 
@@ -96,6 +98,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [tab, setTab] = React.useState<TabId>("commentary");
   const [detail, setDetail] = React.useState<MatchDetailResponse | null>(null);
   const [balls, setBalls] = React.useState<BallEvent[]>([]);
+  const [leaderboard, setLeaderboard] = React.useState<LeaderboardEntry[]>([]);
+  const [chatMessages, setChatMessages] = React.useState<ChatMessageItem[]>([]);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
   const [simBusy, setSimBusy] = React.useState(false);
@@ -182,15 +186,28 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     [mergeIncomingBalls]
   );
 
+  const handleChatMessage = React.useCallback((msg: ChatMessageItem) => {
+    setChatMessages((prev) =>
+      prev.some((existing) => existing.id === msg.id) ? prev : [...prev, msg]
+    );
+  }, []);
+
   React.useEffect(() => {
     let active = true;
-    Promise.all([fetchMatchDetail(matchId), fetchBallsSince(matchId, 0)])
-      .then(([data, allBalls]) => {
+    Promise.all([
+      fetchMatchDetail(matchId),
+      fetchBallsSince(matchId, 0),
+      fetchLeaderboard(matchId).catch(() => ({ match_id: matchId, leaderboard: [] })),
+      fetchChatMessages(matchId).catch(() => ({ messages: [] })),
+    ])
+      .then(([data, allBalls, lbRes, chatRes]) => {
         if (!active) return;
         setDetail(data);
         lastSeqRef.current = data.last_seq;
         setInitialLastSeq(data.last_seq);
         setBalls(allBalls.balls);
+        setLeaderboard(lbRes.leaderboard);
+        setChatMessages(chatRes.messages);
         setError(null);
       })
       .catch((err: unknown) => {
@@ -206,13 +223,15 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     };
   }, [matchId]);
 
-  // Live Django Channels WebSocket with zero-gap replay & gap recovery.
+  // Live Django Channels WebSocket with zero-gap replay, leaderboard & chat events.
   const { status: wsStatus } = useMatchSocket({
     matchId,
     initialLastSeq,
     enabled: !loading && !error,
     onBall: handleWsBall,
     onGapRecovered: handleGapRecovered,
+    onLeaderboard: setLeaderboard,
+    onChatMessage: handleChatMessage,
   });
 
   // Safety fallback poll ONLY while WebSocket is offline.
@@ -709,36 +728,27 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       )}
 
       {tab === "predictions" && (
-        <Card className="flex flex-col items-center gap-2 py-12 text-center">
-          <Zap className="h-8 w-8 text-highlight" aria-hidden="true" />
-          <p className="text-base font-bold text-ink">Over Predictions</p>
-          <p className="max-w-md text-xs text-ink-secondary">
-            Over-run prediction buckets (0–5, 6–10, 11+), pre-over locking, and
-            exact/adjacent scoring connect in <strong>Stage 10</strong>.
-          </p>
-        </Card>
+        <PredictionsPanel
+          matchId={match.id}
+          token={session?.token ?? null}
+          lastSeq={balls.length > 0 ? balls[balls.length - 1].seq : 0}
+        />
       )}
 
       {tab === "leaderboard" && (
-        <Card className="flex flex-col items-center gap-2 py-12 text-center">
-          <Trophy className="h-8 w-8 text-highlight" aria-hidden="true" />
-          <p className="text-base font-bold text-ink">Live Leaderboard</p>
-          <p className="max-w-md text-xs text-ink-secondary">
-            Ranked fan standings updated after each completed over arrive in{" "}
-            <strong>Stage 10</strong>.
-          </p>
-        </Card>
+        <LeaderboardPanel
+          entries={leaderboard}
+          currentUserId={session?.user.id}
+        />
       )}
 
       {tab === "chat" && (
-        <Card className="flex flex-col items-center gap-2 py-12 text-center">
-          <MessageSquare className="h-8 w-8 text-accent" aria-hidden="true" />
-          <p className="text-base font-bold text-ink">Moderated Fan Chat</p>
-          <p className="max-w-md text-xs text-ink-secondary">
-            Authenticated real-time fan chat with 5-msg/10s rate limits and HTTP
-            422 moderation connects in <strong>Stage 11</strong>.
-          </p>
-        </Card>
+        <ChatPanel
+          matchId={match.id}
+          messages={chatMessages}
+          token={session?.token ?? null}
+          onMessageAccepted={handleChatMessage}
+        />
       )}
 
       {tab === "ask" && (

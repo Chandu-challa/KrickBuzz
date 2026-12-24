@@ -75,3 +75,22 @@ def broadcast_payload(match_id: str, payload: dict) -> None:
 def broadcast_ball_event(ball) -> None:
     """Best-effort broadcast to the Channels layer; never crashes DB persistence."""
     broadcast_payload(ball.match_id, serialize_ball_event(ball))
+
+
+def broadcast_match_event(match_id: str, payload: dict) -> None:
+    """Broadcast non-ball events (leaderboard, chat, commentary) via match.event."""
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+    try:
+        async_to_sync(channel_layer.group_send)(
+            match_group_name(match_id),
+            {"type": "match.event", "payload": payload},
+        )
+    except Exception as exc:  # pragma: no cover - defensive guard when broker offline
+        logger.warning(
+            "Failed to broadcast match_event type=%s for match=%s: %s",
+            payload.get("type"),
+            match_id,
+            exc,
+        )
