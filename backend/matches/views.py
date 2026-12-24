@@ -56,7 +56,16 @@ class MatchDetailView(APIView):
             innings_list[-1] if innings_list else None,
         )
 
-        stats = compute_innings_stats(current_inn) if current_inn else {"batting": [], "bowling": []}
+        # Compute full batting & bowling tables for every innings (supports 1st & 2nd innings tabs!).
+        innings_stats = {
+            str(inn.innings_number): compute_innings_stats(inn)
+            for inn in innings_list
+        }
+        stats = (
+            innings_stats.get(str(current_inn.innings_number), {"batting": [], "bowling": []})
+            if current_inn
+            else {"batting": [], "bowling": []}
+        )
         recent_qs = (
             Ball.objects.filter(match=match)
             .select_related("innings")
@@ -69,6 +78,7 @@ class MatchDetailView(APIView):
             {
                 "match": MatchSummarySerializer(match).data,
                 "innings": InningsSummarySerializer(innings_list, many=True).data,
+                "innings_stats": innings_stats,
                 "current_stats": stats,
                 "recent_balls": recent_balls,
                 "last_seq": last_seq,

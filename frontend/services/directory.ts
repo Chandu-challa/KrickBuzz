@@ -50,3 +50,23 @@ export function fetchPlayers(params: {
 export function fetchPlayerDetail(id: string | number): Promise<PlayerDetail> {
   return apiRequest<PlayerDetail>(`/api/players/${id}`, { cache: "no-store" });
 }
+
+export interface DirectorySyncResult {
+  status: string;
+  teams_created?: number;
+  teams_updated?: number;
+  players_created?: number;
+  players_updated?: number;
+  detail?: string;
+}
+
+export function syncDirectory(
+  payload: { teams_offset?: number; players_offset?: number; sync_players?: boolean },
+  token: string
+): Promise<DirectorySyncResult> {
+  return apiRequest<DirectorySyncResult>("/api/teams/sync", {
+    method: "POST",
+    token,
+    body: JSON.stringify(payload),
+  });
+}

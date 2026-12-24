@@ -1,10 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { config } from "@/lib/config";
+import { resolveWsUrl } from "@/lib/config";
 import { fetchBallsSince } from "@/services/matches";
 import type { BallEvent } from "@/types/match";
-import type { ChatMessageItem, LeaderboardEntry } from "@/types/social";
+import type {
+  ChatMessageItem,
+  CommentaryUpdateEvent,
+  LeaderboardEntry,
+} from "@/types/social";
 
 export type SocketStatus = "connecting" | "live" | "reconnecting" | "offline";
 
@@ -21,6 +25,7 @@ interface UseMatchSocketOptions {
   onGapRecovered?: (balls: BallEvent[]) => void;
   onLeaderboard?: (entries: LeaderboardEntry[]) => void;
   onChatMessage?: (message: ChatMessageItem) => void;
+  onCommentary?: (update: CommentaryUpdateEvent) => void;
 }
 
 /**
@@ -40,6 +45,7 @@ export function useMatchSocket({
   onGapRecovered,
   onLeaderboard,
   onChatMessage,
+  onCommentary,
 }: UseMatchSocketOptions): { status: SocketStatus } {
   const [status, setStatus] = React.useState<SocketStatus>("connecting");
 
@@ -48,6 +54,7 @@ export function useMatchSocket({
   const onGapRef = React.useRef(onGapRecovered);
   const onLeaderboardRef = React.useRef(onLeaderboard);
   const onChatRef = React.useRef(onChatMessage);
+  const onCommentaryRef = React.useRef(onCommentary);
 
   React.useEffect(() => {
     lastSeqRef.current = Math.max(lastSeqRef.current, initialLastSeq);
@@ -58,7 +65,8 @@ export function useMatchSocket({
     onGapRef.current = onGapRecovered;
     onLeaderboardRef.current = onLeaderboard;
     onChatRef.current = onChatMessage;
-  }, [onBall, onGapRecovered, onLeaderboard, onChatMessage]);
+    onCommentaryRef.current = onCommentary;
+  }, [onBall, onGapRecovered, onLeaderboard, onChatMessage, onCommentary]);
 
   React.useEffect(() => {
     if (!enabled) return;
@@ -105,7 +113,7 @@ export function useMatchSocket({
       if (unmounted) return;
       isReplaying = true;
       const since = lastSeqRef.current;
-      const url = `${config.wsUrl}/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`;
+      const url = `${resolveWsUrl()}/ws?matchId=${encodeURIComponent(matchId)}&since=${since}`;
       setStatus(attempt === 0 ? "connecting" : "reconnecting");
 
       try {
@@ -164,6 +172,11 @@ export function useMatchSocket({
 
           if (data.type === "chat" && "id" in data) {
             onChatRef.current?.(data as ChatMessageItem);
+            return;
+          }
+
+          if (data.type === "commentary" && typeof data.seq === "number") {
+            onCommentaryRef.current?.(data as CommentaryUpdateEvent);
           }
         } catch {
           // Ignore malformed frames safely.

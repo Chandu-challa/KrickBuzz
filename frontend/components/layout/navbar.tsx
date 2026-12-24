@@ -23,14 +23,17 @@ const navLinks: Array<{ href: string; label: string; icon: IconName }> = [
   { href: "/players", label: "Players", icon: "players" },
 ];
 
-function DesktopNavLinks() {
+function DesktopNavLinks({ isAdmin }: { isAdmin: boolean }) {
   const pathname = usePathname();
+  const visibleLinks = isAdmin
+    ? [...navLinks, { href: "/admin-panel", label: "Admin", icon: "dashboard" as IconName }]
+    : navLinks;
   return (
     <nav
       aria-label="Primary navigation"
       className="hidden items-center gap-2 md:flex"
     >
-      {navLinks.map((link) => {
+      {visibleLinks.map((link) => {
         const isActive =
           pathname === link.href ||
           (link.href !== "/matches" && pathname.startsWith(`${link.href}/`));
@@ -102,7 +105,7 @@ export function Navbar() {
         <BrandLogo size="sm" />
 
         <React.Suspense fallback={<DesktopNavLinksFallback />}>
-          <DesktopNavLinks />
+          <DesktopNavLinks isAdmin={session?.user.role === "ADMIN"} />
         </React.Suspense>
 
         <div className="hidden items-center gap-2.5 md:flex">
@@ -189,6 +192,16 @@ export function Navbar() {
                   {link.label}
                 </Link>
               ))}
+              {session?.user.role === "ADMIN" && (
+                <Link
+                  href="/admin-panel"
+                  onClick={() => setOpen(false)}
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-semibold text-highlight hover:bg-elevated"
+                >
+                  <AppIcon name="dashboard" size="xs" tone="highlight" />
+                  Admin Console
+                </Link>
+              )}
               {session ? (
                 <div className="space-y-2.5 border-t border-border pt-3">
                   <div className="flex items-center justify-between px-2">

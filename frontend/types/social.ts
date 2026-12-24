@@ -39,3 +39,15 @@ export interface ChatMessageItem {
   text: string;
   created_at: string;
 }
+
+export interface AskMatchResponse {
+  answer: string;
+  source: string;
+}
+
+export interface CommentaryUpdateEvent {
+  type: "commentary";
+  seq: number;
+  commentary: string;
+  commentary_status: "AI" | "FALLBACK";
+}

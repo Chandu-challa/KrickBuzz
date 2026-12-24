@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from ai_services.services import moderate_with_gemini
 from chat.models import ChatMessage
 from chat.serializers import ChatPostSerializer
 from chat.services import (
@@ -49,6 +50,7 @@ class MatchChatView(APIView):
                 user=request.user,
                 match=match,
                 text=serializer.validated_data["text"],
+                ai_moderator=moderate_with_gemini,
             )
         except ChatRateLimitError as exc:
             return Response(

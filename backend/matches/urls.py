@@ -2,6 +2,7 @@
 
 from django.urls import path
 
+from ai_services.views import MatchAskView
 from chat.views import MatchChatView
 from matches.views import (
     MatchBallsView,
@@ -24,4 +25,5 @@ urlpatterns = [
     path("<str:match_id>/predictions/me", MatchMyPredictionsView.as_view(), name="matches-predictions-me"),
     path("<str:match_id>/leaderboard", MatchLeaderboardView.as_view(), name="matches-leaderboard"),
     path("<str:match_id>/chat", MatchChatView.as_view(), name="matches-chat"),
+    path("<str:match_id>/ask", MatchAskView.as_view(), name="matches-ask"),
 ]

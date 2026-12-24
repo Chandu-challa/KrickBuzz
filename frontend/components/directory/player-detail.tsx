@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowLeft, Shield, UserRound } from "lucide-react";
+import { AppIcon } from "@/components/ui/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -46,7 +46,7 @@ export function PlayerDetailView({ id }: { id: string }) {
         href="/players"
         className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-accent"
       >
-        <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+        <AppIcon name="arrowLeft" size="xs" />
         Back to Players
       </Link>
 
@@ -57,7 +57,7 @@ export function PlayerDetailView({ id }: { id: string }) {
           role="alert"
           className="flex items-start gap-2.5 rounded-2xl border border-danger/40 bg-danger/10 p-4 text-sm text-danger"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <AppIcon name="alertCircle" size="xs" className="mt-0.5" />
           <span>{error}</span>
         </div>
       )}
@@ -74,7 +74,7 @@ export function PlayerDetailView({ id }: { id: string }) {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <UserRound className="h-10 w-10" aria-hidden="true" />
+                <AppIcon name="user" size="xl" />
               )}
             </span>
 
@@ -136,7 +136,7 @@ export function PlayerDetailView({ id }: { id: string }) {
                             className="h-full w-full object-contain"
                           />
                         ) : (
-                          <Shield className="h-5 w-5 text-[#081525]" />
+                          <AppIcon name="teams" size="md" className="text-[#081525]" />
                         )}
                       </span>
                       <div>

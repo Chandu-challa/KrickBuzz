@@ -111,7 +111,14 @@ class DirectoryIntegrationAndAPITests(TestCase):
         team_count = Team.objects.count()
         player_count = Player.objects.count()
         self.assertEqual(team_count, 5)
-        self.assertGreater(player_count, 20)
+        self.assertEqual(player_count, 55)
+        for team in Team.objects.all():
+            self.assertEqual(team.squad_entries.count(), 11)
+            roles = list(team.squad_entries.values_list("player__role", flat=True))
+            self.assertEqual(roles.count("Batter"), 3)
+            self.assertEqual(roles.count("Wicketkeeper"), 1)
+            self.assertEqual(roles.count("Allrounder"), 3)
+            self.assertEqual(roles.count("Bowler"), 4)
 
         call_command("seed_directory")
         self.assertEqual(Team.objects.count(), team_count)

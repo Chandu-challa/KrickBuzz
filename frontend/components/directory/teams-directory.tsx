@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, ChevronLeft, ChevronRight, Search, Shield, Users } from "lucide-react";
+import { AppIcon } from "@/components/ui/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -70,7 +70,7 @@ export function TeamsDirectory() {
         </div>
         <Link href="/players">
           <Button variant="secondary" size="sm">
-            <Users className="h-4 w-4" aria-hidden="true" />
+            <AppIcon name="players" size="xs" />
             Browse Players
           </Button>
         </Link>
@@ -79,10 +79,7 @@ export function TeamsDirectory() {
       {/* Filters */}
       <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[1fr_200px]">
         <div className="relative flex items-center">
-          <Search
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-ink-muted"
-            aria-hidden="true"
-          />
+          <AppIcon name="search" size="xs" tone="muted" className="pointer-events-none absolute left-3.5" />
           <input
             type="search"
             value={query}
@@ -115,7 +112,7 @@ export function TeamsDirectory() {
           role="alert"
           className="flex items-start gap-2.5 rounded-2xl border border-danger/40 bg-danger/10 p-4 text-sm text-danger"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <AppIcon name="alertCircle" size="xs" className="mt-0.5" />
           <div>
             <p className="font-semibold">Unable to load teams</p>
             <p className="mt-0.5 text-xs opacity-90">
@@ -138,7 +135,7 @@ export function TeamsDirectory() {
       {/* Empty State */}
       {!loading && !error && teams.length === 0 && (
         <Card className="flex flex-col items-center gap-3 py-14 text-center">
-          <Shield className="h-10 w-10 text-ink-muted" aria-hidden="true" />
+          <AppIcon name="teams" size="xl" tone="muted" />
           <p className="text-base font-bold text-ink">No matching teams found</p>
           <p className="max-w-md text-xs text-ink-secondary">
             Try clearing your search filter, or run{" "}
@@ -208,7 +205,7 @@ export function TeamsDirectory() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <AppIcon name="chevronLeft" size="xs" />
                   Prev
                 </Button>
                 <Button
@@ -218,7 +215,7 @@ export function TeamsDirectory() {
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
                   Next
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  <AppIcon name="chevronRight" size="xs" />
                 </Button>
               </div>
             </div>

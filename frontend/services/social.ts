@@ -1,5 +1,6 @@
 import { apiRequest } from "@/services/api";
 import type {
+  AskMatchResponse,
   ChatMessageItem,
   LeaderboardEntry,
   MyPredictionsResponse,
@@ -61,6 +62,19 @@ export function postChatMessage(
       method: "POST",
       token,
       body: JSON.stringify({ text }),
+    }
+  );
+}
+
+export function askMatch(
+  matchId: string,
+  question: string
+): Promise<AskMatchResponse> {
+  return apiRequest<AskMatchResponse>(
+    `/api/matches/${encodeURIComponent(matchId)}/ask`,
+    {
+      method: "POST",
+      body: JSON.stringify({ question }),
     }
   );
 }

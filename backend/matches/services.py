@@ -62,57 +62,160 @@ def ensure_demo_match() -> Match:
         },
     )
 
-    # Create two additional upcoming fixtures if those teams exist.
+    # Seed ALL remaining unique team combinations (5 clubs -> 10 total unique matchups).
     stallions = Team.objects.filter(external_id="kb-club-western-stallions").first()
     panthers = Team.objects.filter(external_id="kb-club-himalayan-panthers").first()
     roar = Team.objects.filter(external_id="kb-club-bengal-roar").first()
 
-    if stallions and panthers:
-        Match.objects.get_or_create(
-            id="fixture-ws-hp",
-            defaults={
-                "team_a": stallions,
-                "team_b": panthers,
-                "status": Match.Status.UPCOMING,
-                "match_type": Match.MatchType.ODI,
-                "overs_limit": 50,
-                "venue": "Highland Ground, Mumbai",
-                "current_innings_number": 1,
-            },
-        )
-    if roar and falcons:
-        Match.objects.get_or_create(
-            id="fixture-br-df",
-            defaults={
-                "team_a": roar,
-                "team_b": falcons,
-                "status": Match.Status.UPCOMING,
-                "match_type": Match.MatchType.T20,
-                "overs_limit": 20,
-                "venue": "Riverfront Arena, Kolkata",
-                "current_innings_number": 1,
-            },
-        )
+    remaining_fixtures = [
+        ("fixture-ws-hp", stallions, panthers, Match.MatchType.T20, 20, "Highland Ground, Mumbai"),
+        ("fixture-br-df", roar, falcons, Match.MatchType.T20, 20, "Riverfront Arena, Kolkata"),
+        ("fixture-kc-br", cobras, roar, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
+        ("fixture-df-ws", falcons, stallions, Match.MatchType.ODI, 50, "Central Stadium, Hyderabad"),
+        ("fixture-df-hp", falcons, panthers, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
+        ("fixture-ws-kc", stallions, cobras, Match.MatchType.T20, 20, "Harbour Arena, Mumbai"),
+        ("fixture-ws-br", stallions, roar, Match.MatchType.ODI, 50, "Eden Gardens Annex, Kolkata"),
+        ("fixture-hp-kc", panthers, cobras, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
+        ("fixture-hp-br", panthers, roar, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
+    ]
+    for fid, ta, tb, mtype, overs_limit, venue in remaining_fixtures:
+        if ta and tb and ta.id != tb.id:
+            Match.objects.get_or_create(
+                id=fid,
+                defaults={
+                    "team_a": ta,
+                    "team_b": tb,
+                    "status": Match.Status.UPCOMING,
+                    "match_type": mtype,
+                    "overs_limit": overs_limit,
+                    "venue": venue,
+                    "current_innings_number": 1,
+                },
+            )
 
     return demo
+
+
+def seed_past_completed_matches() -> list[str]:
+    """
+    Idempotently simulate 3 realistic past 2-innings completed matches (T5 quick thrillers)
+    using the real scoring engine & persisted Ball rows (zero fabricated static JSON).
+    """
+    ensure_demo_match()
+    targets = [
+        ("fixture-ws-hp", 5, 202601),
+        ("fixture-br-df", 5, 202602),
+        ("fixture-kc-br", 5, 202603),
+    ]
+    completed_ids: list[str] = []
+
+    for match_id, overs_limit, seed_num in targets:
+        match = Match.objects.filter(id=match_id).first()
+        if not match:
+            continue
+        # Never overwrite an already-played match.
+        if Ball.objects.filter(match=match).exists() and match.status == Match.Status.COMPLETED:
+            completed_ids.append(match_id)
+            continue
+
+        Ball.objects.filter(match=match).delete()
+        Innings.objects.filter(match=match).delete()
+        match.overs_limit = overs_limit
+        match.match_type = Match.MatchType.T20
+        match.status = Match.Status.LIVE
+        match.current_innings_number = 1
+        match.simulator_running = False
+        match.save(
+            update_fields=[
+                "overs_limit",
+                "match_type",
+                "status",
+                "current_innings_number",
+                "simulator_running",
+                "updated_at",
+            ]
+        )
+
+        Innings.objects.create(
+            match=match,
+            innings_number=1,
+            batting_team=match.team_a,
+            bowling_team=match.team_b,
+        )
+
+        rng = random.Random(seed_num)
+
+        # Play Innings 1 to completion (all overs bowled or 10 wickets).
+        safety = 0
+        while safety < overs_limit * 12:
+            safety += 1
+            record_delivery(match.id, rng=rng, continuous_demo=False)
+            inn1 = Innings.objects.get(match=match, innings_number=1)
+            if inn1.is_completed:
+                break
+
+        first_total = Innings.objects.get(match=match, innings_number=1).total_runs
+
+        # Start and play Innings 2 until target chased, overs done, or all out.
+        match.current_innings_number = 2
+        match.save(update_fields=["current_innings_number", "updated_at"])
+        Innings.objects.create(
+            match=match,
+            innings_number=2,
+            batting_team=match.team_b,
+            bowling_team=match.team_a,
+        )
+
+        safety = 0
+        while safety < overs_limit * 12:
+            safety += 1
+            record_delivery(match.id, rng=rng, continuous_demo=False)
+            inn2 = Innings.objects.get(match=match, innings_number=2)
+            if inn2.total_runs > first_total:
+                inn2.is_completed = True
+                inn2.save(update_fields=["is_completed", "updated_at"])
+                break
+            if inn2.is_completed:
+                break
+
+        match.status = Match.Status.COMPLETED
+        match.simulator_running = False
+        match.save(update_fields=["status", "simulator_running", "updated_at"])
+        completed_ids.append(match_id)
+
+    return completed_ids
 
 
 def _pick_players(innings: Innings, next_seq: int) -> tuple[Player | None, str, Player | None, str]:
     batters = _team_roster(innings.batting_team)
     bowlers = _team_roster(innings.bowling_team)
 
+    role_order = {
+        "batter": 0,
+        "wicketkeeper": 1,
+        "allrounder": 2,
+        "bowler": 3,
+    }
+
     if batters:
-        # Rotate batters realistically as wickets fall
-        batter_idx = (innings.wickets + ((next_seq - 1) % 2)) % len(batters)
-        batter = batters[batter_idx]
+        # Order batting XI realistically: Batters -> Wicketkeeper -> Allrounders -> Bowlers.
+        batting_xi = sorted(
+            batters,
+            key=lambda p: (role_order.get(p.role.lower(), 4), p.id),
+        )
+        batter_idx = (innings.wickets + ((next_seq - 1) % 2)) % len(batting_xi)
+        batter = batting_xi[batter_idx]
         batter_name = batter.name
     else:
         batter = None
         batter_name = f"{innings.batting_team.short_name or 'BAT'} Batter {innings.wickets + 1}"
 
     if bowlers:
-        # Rotate bowler every over
-        bowler_list = [p for p in bowlers if "bowler" in p.role.lower() or "allrounder" in p.role.lower()] or bowlers
+        # Rotate realistic bowling attack (Bowlers + Allrounders only — never Wicketkeepers).
+        bowler_list = sorted(
+            [p for p in bowlers if "bowler" in p.role.lower() or "allrounder" in p.role.lower()] or bowlers,
+            key=lambda p: (0 if "bowler" in p.role.lower() else 1, p.id),
+        )
         over_idx = innings.legal_balls // 6
         bowler = bowler_list[over_idx % len(bowler_list)]
         bowler_name = bowler.name
@@ -179,6 +282,8 @@ def record_delivery(
         batter_name=batter_name,
         bowler_name=bowler_name,
         outcome=delivery,
+        seq=next_seq,
+        bowler_style=bowler.bowling_style if bowler else "",
     )
 
     ball = Ball.objects.create(
@@ -238,12 +343,20 @@ def record_delivery(
     ball.innings = innings
     event_payload = serialize_ball_event(ball)
     match_id_snapshot = match.id
+    ball_id_snapshot = ball.id
 
     # Never broadcast before PostgreSQL commits the transaction!
     def _post_commit():
         broadcast_payload(match_id_snapshot, event_payload)
         if leaderboard_event is not None:
             broadcast_match_event(match_id_snapshot, leaderboard_event)
+        # Fire-and-forget async AI commentary strictly AFTER live ball broadcast.
+        try:
+            from ai_services.services import enqueue_ball_commentary
+
+            enqueue_ball_commentary(ball_id_snapshot)
+        except Exception:
+            pass
 
     transaction.on_commit(_post_commit)
     return ball

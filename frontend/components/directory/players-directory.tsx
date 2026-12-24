@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertCircle, ChevronLeft, ChevronRight, Search, UserRound } from "lucide-react";
+import { AppIcon } from "@/components/ui/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -77,10 +77,7 @@ export function PlayersDirectory() {
 
       <div className="grid gap-3 rounded-2xl border border-border bg-surface p-4 sm:grid-cols-[1fr_200px]">
         <div className="relative flex items-center">
-          <Search
-            className="pointer-events-none absolute left-3.5 h-4 w-4 text-ink-muted"
-            aria-hidden="true"
-          />
+          <AppIcon name="search" size="xs" tone="muted" className="pointer-events-none absolute left-3.5" />
           <input
             type="search"
             value={query}
@@ -117,7 +114,7 @@ export function PlayersDirectory() {
           role="alert"
           className="flex items-start gap-2.5 rounded-2xl border border-danger/40 bg-danger/10 p-4 text-sm text-danger"
         >
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <AppIcon name="alertCircle" size="xs" className="mt-0.5" />
           <span>{error}</span>
         </div>
       )}
@@ -132,7 +129,7 @@ export function PlayersDirectory() {
 
       {!loading && !error && players.length === 0 && (
         <Card className="flex flex-col items-center gap-3 py-14 text-center">
-          <UserRound className="h-10 w-10 text-ink-muted" aria-hidden="true" />
+          <AppIcon name="user" size="xl" tone="muted" />
           <p className="text-base font-bold text-ink">No matching players found</p>
           <p className="text-xs text-ink-secondary">
             Try adjusting your search or role filter.
@@ -158,7 +155,7 @@ export function PlayersDirectory() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <UserRound className="h-6 w-6" aria-hidden="true" />
+                      <AppIcon name="user" size="lg" />
                     )}
                   </span>
 
@@ -192,7 +189,7 @@ export function PlayersDirectory() {
                   disabled={page <= 1}
                   onClick={() => setPage((p) => Math.max(1, p - 1))}
                 >
-                  <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  <AppIcon name="chevronLeft" size="xs" />
                   Prev
                 </Button>
                 <Button
@@ -202,7 +199,7 @@ export function PlayersDirectory() {
                   onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 >
                   Next
-                  <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  <AppIcon name="chevronRight" size="xs" />
                 </Button>
               </div>
             </div>

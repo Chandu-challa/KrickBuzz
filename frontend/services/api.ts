@@ -1,4 +1,4 @@
-import { config } from "@/lib/config";
+import { resolveApiUrl } from "@/lib/config";
 
 export class ApiError extends Error {
   status: number;
@@ -26,7 +26,7 @@ export async function apiRequest<T>(
   options: RequestOptions = {}
 ): Promise<T> {
   const { token, headers = {}, ...rest } = options;
-  const url = `${config.apiUrl}${path.startsWith("/") ? path : `/${path}`}`;
+  const url = `${resolveApiUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 
   const response = await fetch(url, {
     ...rest,

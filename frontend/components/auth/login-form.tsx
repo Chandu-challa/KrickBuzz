@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -21,6 +22,7 @@ import { ApiError } from "@/services/api";
 import { formatAuthError, loginRequest } from "@/services/auth";
 
 export function LoginForm() {
+  const router = useRouter();
   const [showPassword, setShowPassword] = React.useState(false);
   const [rememberMe, setRememberMe] = React.useState(true);
   const [showForgotInfo, setShowForgotInfo] = React.useState(false);
@@ -28,6 +30,15 @@ export function LoginForm() {
   const [formError, setFormError] = React.useState<string | null>(null);
   const [formSuccess, setFormSuccess] = React.useState<string | null>(null);
   const [isShaking, setIsShaking] = React.useState(false);
+  const [redirecting, setRedirecting] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!redirecting) return;
+    const id = window.setTimeout(() => {
+      router.replace("/matches/demo");
+    }, 450);
+    return () => window.clearTimeout(id);
+  }, [redirecting, router]);
 
   const {
     register,
@@ -61,8 +72,9 @@ export function LoginForm() {
         rememberMe
       );
       setFormSuccess(
-        `Signed in as ${response.user.name} (${response.user.role}). Match centre launches in Stage 8.`
+        `Welcome back, ${response.user.name}! Opening live scoreboard...`
       );
+      setRedirecting(true);
     } catch (err: unknown) {
       setIsShaking(true);
       if (err instanceof ApiError) {

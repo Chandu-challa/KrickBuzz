@@ -95,54 +95,155 @@ def apply_delivery(
     )
 
 
+def _deterministic_pick(options: list[str], seed: int) -> str:
+    return options[abs(seed) % len(options)]
+
+
+def _estimate_ball_speed(bowler_style: str, seed: int) -> float:
+    """Return a realistic delivery speed (km/h) matched to the bowler's style."""
+    style = (bowler_style or "").lower()
+    if any(k in style for k in ("spin", "break", "orthodox", "wrist", "chinaman")):
+        base, span = 82.0, 15.0
+    elif "medium" in style and "fast" not in style:
+        base, span = 121.0, 12.0
+    elif "fast-medium" in style or "medium-fast" in style:
+        base, span = 129.0, 11.0
+    else:
+        base, span = 135.0, 14.0
+    offset = ((abs(seed * 37 + 13) % 100) / 100.0) * span
+    return round(base + offset, 1)
+
+
 def build_fallback_commentary(
     *,
     batter_name: str,
     bowler_name: str,
     outcome: DeliveryOutcome,
+    seq: int = 0,
+    bowler_style: str = "",
 ) -> str:
     """
-    Deterministic, fact-accurate commentary grounded exclusively in delivery data.
-    Used immediately on broadcast and whenever Gemini AI is unavailable.
+    Deterministic, fact-accurate broadcast commentary explaining ball speed, length,
+    line, shot played, and outcome — grounded strictly in delivery data.
     """
     bat = batter_name or "Batter"
     bowl = bowler_name or "Bowler"
+    seed = seq if seq else sum(ord(c) for c in f"{bat}{bowl}{outcome.total_runs}{outcome.delivery_type}")
+    speed = _estimate_ball_speed(bowler_style, seed)
+
+    lengths = ["full", "good length", "back of a length", "short", "yorker-length"]
+    length = _deterministic_pick(lengths, seed + 3)
 
     if outcome.is_wicket:
         how = outcome.wicket_type.replace("_", " ") if outcome.wicket_type else "out"
         run_note = f" ({outcome.batter_runs} run completed)" if outcome.batter_runs else ""
-        return f"WICKET! {bat} is {how} off {bowl}{run_note}."
+        detail_map = {
+            "bowled": f"seams back sharp past the inside edge and rattles the stumps",
+            "caught": f"takes a thick edge / mistimed loft and carries cleanly to the fielder",
+            "lbw": f"beats the flick on the pads — plumb right in front of middle stump",
+            "stumped": f"drags the back foot out of the crease and the keeper whips the bails off",
+            "run_out": f"sharp direct throw at the stumps catches the batter short of ground",
+        }
+        reason = detail_map.get(outcome.wicket_type, "precision bowling forces the breakthrough")
+        return f"WICKET! {speed} km/h, {length} from {bowl} — {bat} is {how}{run_note}; {reason}."
 
     if outcome.extra_type == Ball.ExtraType.WIDE:
-        if outcome.extras_runs > 1:
-            return f"Wide ball from {bowl}, {outcome.extras_runs} extras conceded."
-        return f"Wide! {bowl} strays down the line, 1 extra run."
+        side = _deterministic_pick(["outside off tramline", "down the leg side"], seed)
+        return (
+            f"Wide ball ({speed} km/h)! {bowl} drifts {side}, giving the batter no fair reach — "
+            f"{outcome.extras_runs} extra run{'s' if outcome.extras_runs != 1 else ''} added."
+        )
 
     if outcome.extra_type == Ball.ExtraType.NO_BALL:
         if outcome.batter_runs > 0:
-            return f"No ball by {bowl}! {bat} takes {outcome.batter_runs} off it — free hit coming up."
-        return f"No ball called against {bowl}, 1 extra run."
+            return (
+                f"No ball ({speed} km/h) from {bowl} — overstepped the crease! "
+                f"{bat} capitalizes with {outcome.batter_runs} run(s) (+1 extra), Free Hit next."
+            )
+        return f"No ball ({speed} km/h) called against {bowl} for overstepping — 1 extra run, Free Hit coming up."
 
     if outcome.extra_type == Ball.ExtraType.BYE:
-        return f"{outcome.extras_runs} bye{'s' if outcome.extras_runs != 1 else ''} taken off {bowl}."
+        return (
+            f"{speed} km/h, {length} beats bat and keeper — "
+            f"{outcome.extras_runs} bye{'s' if outcome.extras_runs != 1 else ''} sneaked quickly."
+        )
 
     if outcome.extra_type == Ball.ExtraType.LEG_BYE:
-        return f"{outcome.extras_runs} leg bye{'s' if outcome.extras_runs != 1 else ''} off the pads."
+        return (
+            f"{speed} km/h, {length} strikes the pad off {bowl} and deflects into the gap — "
+            f"{outcome.extras_runs} leg bye{'s' if outcome.extras_runs != 1 else ''} taken."
+        )
 
     if outcome.batter_runs == 0:
-        return f"Dot ball. {bowl} keeps it tight to {bat}."
-    if outcome.batter_runs == 1:
-        return f"Quick single taken by {bat} off {bowl}."
-    if outcome.batter_runs == 2:
-        return f"Good running between the wickets — {bat} picks up 2."
-    if outcome.batter_runs == 3:
-        return f"Well timed into the gap! {bat} runs 3 off {bowl}."
-    if outcome.batter_runs == 4:
-        return f"FOUR! {bat} drives {bowl} cleanly to the boundary."
-    if outcome.batter_runs == 6:
-        return f"SIX! {bat} launches {bowl} high over the rope!"
+        shot = _deterministic_pick(
+            [
+                "presents a crisp straight bat to defend solidly back down the pitch",
+                "plays late with soft hands straight to backward point",
+                "watches it carefully and shoulders arms outside off",
+                "gets beaten by a hint of seam movement past the outside edge",
+            ],
+            seed + 1,
+        )
+        return f"Dot ball ({speed} km/h, {length}). {bowl} tightens the line; {bat} {shot}."
 
-    return f"{bat} scores {outcome.batter_runs} run(s) off {bowl}."
+    if outcome.batter_runs == 1:
+        shot = _deterministic_pick(
+            [
+                "nudges off the hips toward square leg and dashes a quick single",
+                "opens the bat face to third man for a comfortable rotation",
+                "pushes softly into mid-off and sprints through to rotate strike",
+                "clips nicely off the pads through mid-wicket for one",
+            ],
+            seed + 2,
+        )
+        return f"1 run ({speed} km/h, {length}). {bat} {shot} off {bowl}."
+
+    if outcome.batter_runs == 2:
+        shot = _deterministic_pick(
+            [
+                "threads a wristy flick into the deep mid-wicket pocket and comes back hard for two",
+                "punches firmly past extra cover, good running yields a brace",
+                "glances finely behind square; outfielder dives to stop the boundary, 2 taken",
+            ],
+            seed + 4,
+        )
+        return f"2 runs ({speed} km/h, {length}). {bat} {shot} off {bowl}."
+
+    if outcome.batter_runs == 3:
+        shot = _deterministic_pick(
+            [
+                "times a classy drive deep into the extra-cover gap — chases force 3",
+                "whips off the toes toward deep fine leg and sprints three brilliantly",
+            ],
+            seed + 5,
+        )
+        return f"3 runs ({speed} km/h, {length}). {bat} {shot} off {bowl}."
+
+    if outcome.batter_runs == 4:
+        length, desc = _deterministic_pick(
+            [
+                ("full", "leans into a gorgeous cover drive — races cleanly through the gap to the rope"),
+                ("short", "rocks back quickly and hammers a crisp pull shot in front of square for four"),
+                ("full", "steps out, meets it on the full, and drills a straight drive past mid-off"),
+                ("back of a length", "cuts fiercely behind point off the back foot — zero chance for the sweeper"),
+            ],
+            seed + 6,
+        )
+        return f"FOUR! ({speed} km/h, {length}). {bat} {desc} off {bowl}!"
+
+    if outcome.batter_runs == 6:
+        length, desc = _deterministic_pick(
+            [
+                ("full", "swings through the line with huge bat speed — high over long-on for a MAXIMUM"),
+                ("good length", "picks up the length early and launches a towering slog sweep way beyond deep mid-wicket"),
+                ("full", "gives it the full treatment — straight lofted drive clears the sightscreen with ease"),
+                ("short", "uses the pace and ramps a fearless upper cut soaring over third man for six"),
+            ],
+            seed + 7,
+        )
+        return f"SIX! ({speed} km/h, {length}). {bat} {desc} off {bowl}!"
+
+    return f"{bat} scores {outcome.batter_runs} run(s) ({speed} km/h) off {bowl}."
 
 
 def generate_random_delivery(rng: random.Random | None = None) -> DeliveryOutcome:

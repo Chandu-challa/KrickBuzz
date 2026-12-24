@@ -30,6 +30,8 @@ export interface MatchSummary {
   current_innings_number: number;
   simulator_running: boolean;
   current_innings: InningsSummary | null;
+  innings_scores?: InningsSummary[];
+  result_summary?: string;
 }
 
 export interface BallEvent {
@@ -86,6 +88,13 @@ export interface BowlingRow {
 export interface MatchDetailResponse {
   match: MatchSummary;
   innings: InningsSummary[];
+  innings_stats?: Record<
+    string,
+    {
+      batting: BattingRow[];
+      bowling: BowlingRow[];
+    }
+  >;
   current_stats: {
     batting: BattingRow[];
     bowling: BowlingRow[];

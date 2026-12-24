@@ -48,9 +48,9 @@
 | **9** | Django Channels & WebSockets | Dec 23 | **Done** | `/ws?matchId=demo&since=`, zero-gap replay + buffer + client dedupe/backoff/gap recovery, 6/6 WS tests passing |
 | **10** | Predictions & Leaderboard | Dec 24 | **Done** | `POST /predictions` (locking, `409` dup, `400` late), auto over scoring (`10`/`3`/`0` incl. extras), `GET /leaderboard`, live WS broadcast, Framer Motion `layout` UI, 6 tests |
 | **11** | Chat & Moderation | Dec 24 | **Done** | `GET/POST /chat`, 5-msg/10s rate limit (`429`), moderation (`422` reject, never broadcast), WS live delivery, AI hook ready for Stage 12, 6 tests |
-| **12** | AI Integration & Evaluation | Dec 25 | **Next — awaiting approval** | Async commentary, Ask the Match (DB-grounded), fallback, 15+ Q `AI_EVALUATION_REPORT.md` |
-| **13** | Full Product Integration | Dec 25 | Pending | Connect all pages, loading/empty/error states, accessibility, animations |
-| **14** | Testing, Security & Performance | Dec 26 | Pending | Full suite, security audit, 10/50/100 client tests, `PERFORMANCE_TEST_REPORT.md` |
+| **12** | AI Integration & Evaluation | Dec 25 | **Done (live key pending)** | `google-genai` provider (`8s` timeout), DB-grounded fallback, async post-commit commentary, chat moderation hook, `POST /api/matches/{id}/ask`, 21-Q `AI_EVALUATION_REPORT.md`, 6 tests passing |
+| **13** | Full Product Integration | Dec 25 | **Done** | `AskMatchPanel`, live WS commentary upgrade handler, `/admin-panel` Admin Console + role-aware Navbar link, icon-consistency sweep (`AppIcon`), 13/13 Next.js routes built |
+| **14** | Testing, Security & Performance | Dec 26 | **Next — awaiting approval** | Full suite, security audit, 10/50/100 client tests, `PERFORMANCE_TEST_REPORT.md` |
 | **15** | Deployment & Submission | Dec 26–27 | Pending | Vercel + Railway + Neon + Upstash, live smoke tests, final README & walkthrough prep |
 
 ---
@@ -107,4 +107,11 @@
 - Implemented Stage 11 backend (`chat/moderation.py`, `services.py`, `serializers.py`, `views.py`): 5-msg/10s rate limit (`429`), deterministic local safety rules + safe optional AI moderation hook (`422` reject, audit-logged `REJECTED`, never broadcast), isolated from ball pipeline.
 - Built frontend `PredictionsPanel`, `LeaderboardPanel` (`layout` rank animation + `AnimatedCounter`), and `ChatPanel` using centralized `AppIcon`, wired into live `MatchCentre` & `useMatchSocket`.
 - Created `docs/STAGE_10_11_PREPARATION.md` (7 interview Q&As).
-- Next step: Await approval for **Stage 12 — AI Integration & Evaluation (18 pts!)**.
+### Stage 12 & Stage 13 — 2026-12-24
+- Installed `google-genai` (`backend/requirements.txt`) behind `AIProvider` abstraction (`backend/ai_services/providers/{base,gemini,factory}.py`) with explicit `8000ms` HTTP timeout (`types.HttpOptions(timeout=8000)`).
+- Built DB snapshot builder (`ai_services/context.py`), deterministic fallback & prompt-injection guard (`ai_services/fallback.py`), async daemon commentary worker (`enqueue_ball_commentary` post-commit after `broadcast_payload`), grounded `POST /api/matches/{id}/ask`, and wired `moderate_with_gemini` into `chat/views.py` (with safe local-rule fallback on error/timeout).
+- Added `backend/ai_services/tests.py` (6 tests including 21-question grounded matrix; **64/64 backend tests passing**, `makemigrations --check` clean, `manage.py check` 0 issues) and captured exact verbatim fallback outputs in `AI_EVALUATION_REPORT.md`.
+- Built `frontend/components/matches/ask-match-panel.tsx`, added live `"commentary"` WS event handling in `use-match-socket.ts` + `match-centre.tsx`, built `/admin-panel` (`AdminDashboard` with simulator controls, KPI counters, health indicator, directory sync trigger), and added role-aware Admin link in `Navbar`.
+- Completed `<AppIcon>` consistency sweep across `match-centre.tsx`, `matches-hub.tsx`, `teams-directory.tsx`, `team-detail.tsx`, `players-directory.tsx`, and `player-detail.tsx`; verified `npm run lint` (0 errors/warnings), `tsc --noEmit`, and `npm run build` (**13/13 routes green**).
+- Created `docs/STAGE_12_13_PREPARATION.md` anchored to Mandatory Walkthrough Question 2.
+- Next step: Await approval for **Stage 14 — Testing, Security & Performance** (and live `GEMINI_API_KEY`/Neon/Upstash `.env` verification before Stage 15).
