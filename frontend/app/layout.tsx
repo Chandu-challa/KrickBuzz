@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
+import { EntryIntro } from "@/components/motion/entry-intro";
 import { AppProviders } from "@/components/providers/app-providers";
 import "./globals.css";
 
@@ -34,7 +35,10 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full bg-canvas text-ink">
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <EntryIntro />
+          {children}
+        </AppProviders>
       </body>
     </html>
   );

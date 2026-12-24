@@ -53,16 +53,25 @@ def serialize_ball_event(ball) -> dict:
     }
 
 
-def broadcast_ball_event(ball) -> None:
-    """Best-effort broadcast to the Channels layer; never crashes DB persistence."""
+def broadcast_payload(match_id: str, payload: dict) -> None:
+    """Best-effort broadcast of an already-snapshotted ball event payload."""
     channel_layer = get_channel_layer()
     if channel_layer is None:
         return
     try:
-        payload = serialize_ball_event(ball)
         async_to_sync(channel_layer.group_send)(
-            match_group_name(ball.match_id),
+            match_group_name(match_id),
             {"type": "ball.event", "payload": payload},
         )
     except Exception as exc:  # pragma: no cover - defensive guard when broker offline
-        logger.warning("Failed to broadcast ball seq=%s for match=%s: %s", ball.seq, ball.match_id, exc)
+        logger.warning(
+            "Failed to broadcast ball seq=%s for match=%s: %s",
+            payload.get("seq"),
+            match_id,
+            exc,
+        )
+
+
+def broadcast_ball_event(ball) -> None:
+    """Best-effort broadcast to the Channels layer; never crashes DB persistence."""
+    broadcast_payload(ball.match_id, serialize_ball_event(ball))

@@ -66,7 +66,8 @@ if not SECRET_KEY:
     else:
         raise ImproperlyConfigured("DJANGO_SECRET_KEY must be set when DJANGO_DEBUG is False.")
 
-ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
+_default_hosts = "localhost,127.0.0.1,10.40.20.15" if DEBUG else "localhost,127.0.0.1"
+ALLOWED_HOSTS = _env_list("DJANGO_ALLOWED_HOSTS", _default_hosts)
 
 INSTALLED_APPS = [
     # daphne must be first so runserver serves both HTTP and WebSockets via ASGI.

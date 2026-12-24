@@ -24,23 +24,23 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-sm text-ink-secondary">
               <li>
-                <Link href="/#live" className="hover:text-accent">
-                  Live Preview
+                <Link href="/matches/demo" className="hover:text-accent">
+                  Live Match Centre
                 </Link>
               </li>
               <li>
-                <Link href="/#upcoming" className="hover:text-accent">
-                  Upcoming Fixtures
+                <Link href="/matches" className="hover:text-accent">
+                  All Matches
                 </Link>
               </li>
               <li>
-                <Link href="/#teams" className="hover:text-accent">
-                  Featured Teams
+                <Link href="/teams" className="hover:text-accent">
+                  Teams Directory
                 </Link>
               </li>
               <li>
-                <Link href="/#features" className="hover:text-accent">
-                  Platform Features
+                <Link href="/players" className="hover:text-accent">
+                  Players Directory
                 </Link>
               </li>
             </ul>

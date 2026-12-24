@@ -18,7 +18,7 @@ from matches.scoring import (
     generate_random_delivery,
 )
 from players.models import Player
-from realtime.broadcast import broadcast_ball_event
+from realtime.broadcast import broadcast_payload, serialize_ball_event
 from teams.models import Team
 
 
@@ -216,8 +216,13 @@ def record_delivery(
         match.status = Match.Status.LIVE
         match.save(update_fields=["status", "updated_at"])
 
+    # Bind the updated innings explicitly & snapshot immutable payload before commit.
+    ball.innings = innings
+    event_payload = serialize_ball_event(ball)
+    match_id_snapshot = match.id
+
     # Never broadcast before PostgreSQL commits the transaction!
-    transaction.on_commit(lambda: broadcast_ball_event(ball))
+    transaction.on_commit(lambda: broadcast_payload(match_id_snapshot, event_payload))
     return ball
 
 

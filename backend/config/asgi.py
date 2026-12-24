@@ -1,7 +1,7 @@
 """
 ASGI config for KRIKBUZZ LIVE backend.
 
-Routes HTTP requests to Django and prepares WebSocket routing for Stage 9.
+Routes HTTP requests to Django and WebSocket connections to Django Channels.
 """
 
 import os
@@ -13,8 +13,8 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
 
 django_asgi_app = get_asgi_application()
 
-# WebSocket URL patterns will be mounted in Stage 9 (realtime/routing.py).
-websocket_urlpatterns: list = []
+# Import routing AFTER Django apps are initialized.
+from realtime.routing import websocket_urlpatterns  # noqa: E402
 
 application = ProtocolTypeRouter(
     {

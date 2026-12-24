@@ -11,16 +11,20 @@ import {
   Pause,
   Play,
   Radio,
-  Sparkles,
   StepForward,
   Trophy,
   Zap,
 } from "lucide-react";
+import { BroadcastEventOverlay } from "@/components/matches/broadcast-event-overlay";
+import { AnimatedCounter } from "@/components/motion/animated-counter";
+import { AppIcon } from "@/components/ui/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useMatchSocket, type BallMeta, type SocketStatus } from "@/hooks/use-match-socket";
 import { readAuthSession, subscribeAuthSession } from "@/lib/auth-storage";
+import { tabPanelVariants } from "@/lib/motion";
 import {
   controlSimulator,
   fetchBallsSince,
@@ -72,6 +76,16 @@ function eventBannerText(ball: BallEvent | null): { text: string; tone: string }
   return null;
 }
 
+function socketBadgeProps(status: SocketStatus): {
+  label: string;
+  variant: "live" | "highlight" | "wicket" | "neutral";
+} {
+  if (status === "live") return { label: "WS Live", variant: "live" };
+  if (status === "reconnecting") return { label: "Reconnecting", variant: "highlight" };
+  if (status === "offline") return { label: "WS Offline", variant: "wicket" };
+  return { label: "Connecting", variant: "neutral" };
+}
+
 export function MatchCentre({ matchId }: { matchId: string }) {
   const session = React.useSyncExternalStore(
     subscribeAuthSession,
@@ -89,15 +103,84 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const [flashBall, setFlashBall] = React.useState<BallEvent | null>(null);
 
   const lastSeqRef = React.useRef(0);
+  const flashTimerRef = React.useRef<number | null>(null);
+  const mountedRef = React.useRef(true);
+  const [initialLastSeq, setInitialLastSeq] = React.useState(0);
+
+  React.useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
+  const triggerFlash = React.useCallback((ball: BallEvent) => {
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
+    setFlashBall(ball);
+    flashTimerRef.current = window.setTimeout(() => {
+      if (mountedRef.current) setFlashBall(null);
+      flashTimerRef.current = null;
+    }, 2200);
+  }, []);
 
   const loadSnapshot = React.useCallback(async () => {
-    const data = await fetchMatchDetail(matchId);
+    const [data, allBalls] = await Promise.all([
+      fetchMatchDetail(matchId),
+      fetchBallsSince(matchId, 0),
+    ]);
+    if (!mountedRef.current) return;
     setDetail(data);
     lastSeqRef.current = data.last_seq;
-    // Fetch all balls for full commentary history (initial load).
-    const allBalls = await fetchBallsSince(matchId, 0);
+    setInitialLastSeq(data.last_seq);
     setBalls(allBalls.balls);
   }, [matchId]);
+
+  const mergeIncomingBalls = React.useCallback(
+    (incoming: BallEvent[], options?: { celebrate?: boolean }) => {
+      if (incoming.length === 0) return;
+      setBalls((prev) => {
+        const seen = new Set(prev.map((b) => b.seq));
+        const merged = [...prev];
+        for (const nb of incoming) {
+          if (!seen.has(nb.seq)) {
+            seen.add(nb.seq);
+            merged.push(nb);
+          }
+        }
+        merged.sort((a, b) => a.seq - b.seq);
+        return merged;
+      });
+      const newest = incoming[incoming.length - 1];
+      lastSeqRef.current = Math.max(lastSeqRef.current, newest.seq);
+      // Only fire FOUR/SIX/WICKET celebration on LIVE single events (never on replay bursts).
+      if (options?.celebrate) {
+        triggerFlash(newest);
+      }
+      // Refresh computed batting/bowling tables cleanly after delivery.
+      void fetchMatchDetail(matchId)
+        .then((fresh) => {
+          if (mountedRef.current) setDetail(fresh);
+        })
+        .catch(() => undefined);
+    },
+    [matchId, triggerFlash]
+  );
+
+  const handleWsBall = React.useCallback(
+    (ball: BallEvent, meta: BallMeta) =>
+      mergeIncomingBalls([ball], { celebrate: !meta.isReplay }),
+    [mergeIncomingBalls]
+  );
+
+  const handleGapRecovered = React.useCallback(
+    (recovered: BallEvent[]) => mergeIncomingBalls(recovered, { celebrate: false }),
+    [mergeIncomingBalls]
+  );
 
   React.useEffect(() => {
     let active = true;
@@ -106,6 +189,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         if (!active) return;
         setDetail(data);
         lastSeqRef.current = data.last_seq;
+        setInitialLastSeq(data.last_seq);
         setBalls(allBalls.balls);
         setError(null);
       })
@@ -122,40 +206,28 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     };
   }, [matchId]);
 
-  // Stage 8 clean REST catch-up poll (replaced/augmented by Channels WebSocket in Stage 9).
+  // Live Django Channels WebSocket with zero-gap replay & gap recovery.
+  const { status: wsStatus } = useMatchSocket({
+    matchId,
+    initialLastSeq,
+    enabled: !loading && !error,
+    onBall: handleWsBall,
+    onGapRecovered: handleGapRecovered,
+  });
+
+  // Safety fallback poll ONLY while WebSocket is offline.
   React.useEffect(() => {
-    if (loading || error) return;
+    if (loading || error || wsStatus !== "offline") return;
     const id = window.setInterval(async () => {
       try {
         const res = await fetchBallsSince(matchId, lastSeqRef.current);
-        if (res.balls.length > 0) {
-          const seen = new Set<number>();
-          setBalls((prev) => {
-            for (const b of prev) seen.add(b.seq);
-            const merged = [...prev];
-            for (const nb of res.balls) {
-              if (!seen.has(nb.seq)) {
-                seen.add(nb.seq);
-                merged.push(nb);
-              }
-            }
-            merged.sort((a, b) => a.seq - b.seq);
-            return merged;
-          });
-          const newest = res.balls[res.balls.length - 1];
-          lastSeqRef.current = Math.max(lastSeqRef.current, newest.seq);
-          setFlashBall(newest);
-          window.setTimeout(() => setFlashBall(null), 2200);
-          // Refresh computed batting/bowling tables cleanly
-          const fresh = await fetchMatchDetail(matchId);
-          setDetail(fresh);
-        }
+        if (res.balls.length > 0) mergeIncomingBalls(res.balls);
       } catch {
-        // Silent transient poll retry; UI keeps displaying last verified snapshot.
+        // Keep displaying last verified state.
       }
-    }, 2500);
+    }, 3000);
     return () => window.clearInterval(id);
-  }, [matchId, loading, error]);
+  }, [matchId, loading, error, wsStatus, mergeIncomingBalls]);
 
   const handleSimAction = async (action: "start" | "stop" | "step") => {
     if (!session?.token) return;
@@ -164,8 +236,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     try {
       const res = await controlSimulator(matchId, action, session.token);
       if (action === "step" && res.ball) {
-        setFlashBall(res.ball);
-        window.setTimeout(() => setFlashBall(null), 2200);
+        triggerFlash(res.ball);
         setSimNotice(`Bowled seq #${res.ball.seq}: ${res.ball.commentary}`);
       } else {
         setSimNotice(
@@ -237,10 +308,15 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
           All Matches
         </Link>
-        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
-          <Radio className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
-          Last seq: #{balls.length > 0 ? balls[balls.length - 1].seq : 0} · REST Sync (WS in Stage 9)
-        </span>
+        <div className="flex items-center gap-2.5">
+          <Badge variant={socketBadgeProps(wsStatus).variant}>
+            {socketBadgeProps(wsStatus).label}
+          </Badge>
+          <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-ink-muted">
+            <Radio className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+            seq #{balls.length > 0 ? balls[balls.length - 1].seq : 0}
+          </span>
+        </div>
       </div>
 
       {/* PROMINENT SCOREBOARD HEADER */}
@@ -311,15 +387,15 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           {/* Center Prominent Score */}
           <div className="text-left md:text-center">
             <motion.p
-              key={`${inn?.total_runs}-${inn?.wickets}-${inn?.legal_balls}`}
-              initial={{ scale: 1.04 }}
+              key={`${inn?.wickets}-${inn?.legal_balls}`}
+              initial={{ scale: 1.03 }}
               animate={{ scale: 1 }}
               transition={{ duration: 0.22 }}
-              className="font-mono text-5xl font-extrabold tracking-tight text-ink sm:text-6xl"
+              className="font-mono text-5xl font-extrabold tabular-nums tracking-tight text-ink sm:text-6xl"
             >
-              {inn?.total_runs ?? 0}
+              <AnimatedCounter value={inn?.total_runs ?? 0} />
               <span className="text-accent">/</span>
-              {inn?.wickets ?? 0}
+              <AnimatedCounter value={inn?.wickets ?? 0} />
             </motion.p>
             <div className="mt-1.5 flex flex-wrap items-center gap-3 font-mono text-sm text-ink-secondary md:justify-center">
               <span>
@@ -460,7 +536,15 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         })}
       </div>
 
-      {/* TAB PANELS */}
+      {/* TAB PANELS (with subtle broadcast tab transitions) */}
+      <AnimatePresence mode="wait">
+      <motion.div
+        key={tab}
+        variants={tabPanelVariants}
+        initial="initial"
+        animate="animate"
+        exit="exit"
+      >
       {tab === "commentary" && (
         <section className="space-y-3" aria-live="polite">
           {newestFirst.length === 0 ? (
@@ -666,11 +750,16 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             <strong>Stage 12</strong>.
           </p>
           <Badge variant="highlight" className="mt-1">
-            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            <AppIcon name="sparkles" size="xs" />
             Non-Blocking AI Architecture
           </Badge>
         </Card>
       )}
+      </motion.div>
+      </AnimatePresence>
+
+      {/* Non-blocking live FOUR / SIX / WICKET celebration overlay (suppressed on replay) */}
+      <BroadcastEventOverlay ball={flashBall} />
     </div>
   );
 }

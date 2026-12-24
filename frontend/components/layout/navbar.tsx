@@ -2,8 +2,9 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { LogOut, Menu, UserRound, X } from "lucide-react";
+import { AppIcon } from "@/components/ui/app-icon";
 import { Badge } from "@/components/ui/badge";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { Button } from "@/components/ui/button";
@@ -13,13 +14,74 @@ import {
   readAuthSession,
   subscribeAuthSession,
 } from "@/lib/auth-storage";
+import type { IconName } from "@/lib/icons";
 
-const navLinks = [
-  { href: "/matches/demo", label: "Live Match" },
-  { href: "/matches", label: "Matches" },
-  { href: "/teams", label: "Teams" },
-  { href: "/players", label: "Players" },
+const navLinks: Array<{ href: string; label: string; icon: IconName }> = [
+  { href: "/matches/demo", label: "Live Match", icon: "live" },
+  { href: "/matches", label: "Matches", icon: "scoreboard" },
+  { href: "/teams", label: "Teams", icon: "teams" },
+  { href: "/players", label: "Players", icon: "players" },
 ];
+
+function DesktopNavLinks() {
+  const pathname = usePathname();
+  return (
+    <nav
+      aria-label="Primary navigation"
+      className="hidden items-center gap-2 md:flex"
+    >
+      {navLinks.map((link) => {
+        const isActive =
+          pathname === link.href ||
+          (link.href !== "/matches" && pathname.startsWith(`${link.href}/`));
+        return (
+          <Link
+            key={link.href}
+            href={link.href}
+            aria-current={isActive ? "page" : undefined}
+            className={`group inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium transition-colors ${
+              isActive
+                ? "bg-accent/12 text-accent"
+                : "text-ink-secondary hover:bg-elevated hover:text-ink"
+            }`}
+          >
+            <AppIcon
+              name={link.icon}
+              size="xs"
+              pulse={link.icon === "live"}
+              className={
+                isActive
+                  ? "text-accent scale-105"
+                  : "transition-transform group-hover:scale-105"
+              }
+            />
+            {link.label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function DesktopNavLinksFallback() {
+  return (
+    <nav
+      aria-label="Primary navigation"
+      className="hidden items-center gap-2 md:flex"
+    >
+      {navLinks.map((link) => (
+        <Link
+          key={link.href}
+          href={link.href}
+          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-sm font-medium text-ink-secondary"
+        >
+          <AppIcon name={link.icon} size="xs" pulse={link.icon === "live"} />
+          {link.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 export function Navbar() {
   const [open, setOpen] = React.useState(false);
@@ -39,27 +101,16 @@ export function Navbar() {
       <div className="mx-auto flex h-[68px] max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <BrandLogo size="sm" />
 
-        <nav
-          aria-label="Primary navigation"
-          className="hidden items-center gap-7 md:flex"
-        >
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              className="text-sm font-medium text-ink-secondary transition-colors hover:text-accent"
-            >
-              {link.label}
-            </Link>
-          ))}
-        </nav>
+        <React.Suspense fallback={<DesktopNavLinksFallback />}>
+          <DesktopNavLinks />
+        </React.Suspense>
 
         <div className="hidden items-center gap-2.5 md:flex">
           <ThemeToggle />
           {session ? (
             <>
               <span className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink">
-                <UserRound className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                <AppIcon name="user" size="xs" tone="accent" />
                 <span className="max-w-[120px] truncate">{session.user.name}</span>
                 <Badge
                   variant={session.user.role === "ADMIN" ? "highlight" : "accent"}
@@ -69,7 +120,7 @@ export function Navbar() {
                 </Badge>
               </span>
               <Button variant="ghost" size="sm" onClick={handleSignOut}>
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                <AppIcon name="logOut" size="xs" />
                 Sign Out
               </Button>
             </>
@@ -99,7 +150,18 @@ export function Navbar() {
             aria-controls="mobile-nav"
             className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-ink"
           >
-            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.span
+                key={open ? "close" : "menu"}
+                initial={{ rotate: -90, opacity: 0.4, scale: 0.85 }}
+                animate={{ rotate: 0, opacity: 1, scale: 1 }}
+                exit={{ rotate: 90, opacity: 0.4, scale: 0.85 }}
+                transition={{ duration: 0.16 }}
+                className="inline-flex"
+              >
+                <AppIcon name={open ? "close" : "menu"} size="md" />
+              </motion.span>
+            </AnimatePresence>
           </button>
         </div>
       </div>
@@ -121,8 +183,9 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   onClick={() => setOpen(false)}
-                  className="block rounded-xl px-3 py-2.5 text-sm font-medium text-ink-secondary hover:bg-elevated hover:text-accent"
+                  className="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-ink-secondary hover:bg-elevated hover:text-accent"
                 >
+                  <AppIcon name={link.icon} size="xs" pulse={link.icon === "live"} />
                   {link.label}
                 </Link>
               ))}
@@ -130,7 +193,7 @@ export function Navbar() {
                 <div className="space-y-2.5 border-t border-border pt-3">
                   <div className="flex items-center justify-between px-2">
                     <span className="flex items-center gap-2 text-sm font-semibold text-ink">
-                      <UserRound className="h-4 w-4 text-accent" aria-hidden="true" />
+                      <AppIcon name="user" size="xs" tone="accent" />
                       {session.user.name}
                     </span>
                     <Badge
@@ -147,7 +210,7 @@ export function Navbar() {
                     onClick={handleSignOut}
                     className="w-full"
                   >
-                    <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                    <AppIcon name="logOut" size="xs" />
                     Sign Out
                   </Button>
                 </div>

@@ -2,19 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import {
-  Activity,
-  ArrowRight,
-  CalendarClock,
-  MapPin,
-  MessageSquareCheck,
-  ShieldCheck,
-  Sparkles,
-  Trophy,
-  Users,
-  Zap,
-} from "lucide-react";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { AppIcon } from "@/components/ui/app-icon";
 import { CricketFieldCanvas } from "@/components/effects/cricket-field-canvas";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +13,7 @@ import {
   HERO_MATCH_PREVIEW,
   UPCOMING_MATCH_PREVIEWS,
 } from "@/lib/data/preview";
+import { BROADCAST_EASE, wordReveal } from "@/lib/motion";
 
 const safeRise = {
   hidden: { opacity: 1, y: 16 },
@@ -32,7 +22,7 @@ const safeRise = {
 
 const platformFeatures = [
   {
-    icon: Zap,
+    icon: "bolt" as const,
     title: "Zero-Gap WebSocket Feed",
     description:
       "Every delivery is persisted to PostgreSQL first, then pushed over Django Channels with sequence-ordered replay on reconnect.",
@@ -41,7 +31,7 @@ const platformFeatures = [
     iconTint: "text-accent border-accent/25 bg-accent/10",
   },
   {
-    icon: Sparkles,
+    icon: "sparkles" as const,
     title: "Grounded AI Match Assistant",
     description:
       "Ask the Match answers strictly from verified database snapshots — never inventing runs, wickets, or player stats.",
@@ -50,7 +40,7 @@ const platformFeatures = [
     iconTint: "text-highlight border-highlight/25 bg-highlight/10",
   },
   {
-    icon: Trophy,
+    icon: "trophy" as const,
     title: "Over Predictions & Leaderboard",
     description:
       "Predict runs before each over begins (0–5, 6–10, 11+). Exact hits earn 10 points; adjacent buckets earn 3.",
@@ -59,7 +49,7 @@ const platformFeatures = [
     iconTint: "text-highlight border-highlight/25 bg-highlight/10",
   },
   {
-    icon: MessageSquareCheck,
+    icon: "chatSquare" as const,
     title: "Moderated Fan Chat",
     description:
       "Live match chat protected by server-side rate limits (5 msgs / 10s) and AI moderation returning HTTP 422 on abusive content.",
@@ -70,14 +60,21 @@ const platformFeatures = [
 ];
 
 export function LandingContent() {
+  const { scrollY } = useScroll();
+  const parallaxY = useTransform(scrollY, [0, 600], [0, 72]);
+  const parallaxScale = useTransform(scrollY, [0, 600], [1.02, 1.1]);
+
   return (
     <main className="flex-1 overflow-x-hidden">
       {/* =================================================================
-          HERO SECTION — Floodlit Stadium + Ambient Telemetry Network
+          HERO SECTION — Floodlit Stadium + Parallax + Split-Text Reveal
          ================================================================= */}
       <section className="relative isolate overflow-hidden bg-[#081525]">
-        {/* Slow breathing stadium photo */}
-        <div className="kb-bg-breath pointer-events-none absolute inset-0 z-0">
+        {/* GPU-composited scroll parallax stadium backdrop */}
+        <motion.div
+          style={{ y: parallaxY, scale: parallaxScale }}
+          className="kb-bg-breath pointer-events-none absolute inset-0 z-0 will-change-transform"
+        >
           <Image
             src="/assets/backgrounds/hero-stadium.webp"
             alt="Cricket stadium under floodlights at night"
@@ -86,7 +83,7 @@ export function LandingContent() {
             sizes="100vw"
             className="object-cover object-center opacity-55"
           />
-        </div>
+        </motion.div>
 
         {/* Layered cricket stadium overlays */}
         <div className="kb-stage-overlay pointer-events-none absolute inset-0 z-[1]" />
@@ -112,13 +109,37 @@ export function LandingContent() {
               </span>
             </div>
 
-            <h1 className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Every ball live.
-              <br />
-              <span className="bg-gradient-to-r from-[#00D68F] via-[#5EEBB9] to-[#F5B942] bg-clip-text text-transparent">
-                Every stat verified.
+            <motion.h1
+              initial="hidden"
+              animate="visible"
+              transition={{ staggerChildren: 0.06 }}
+              className="text-4xl font-extrabold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl"
+            >
+              <span className="inline-flex flex-wrap gap-x-3">
+                {["Every", "ball", "live."].map((word) => (
+                  <motion.span
+                    key={word}
+                    variants={wordReveal}
+                    className="inline-block"
+                  >
+                    {word}
+                  </motion.span>
+                ))}
               </span>
-            </h1>
+              <br />
+              <span className="inline-flex flex-wrap gap-x-3">
+                {["Every", "stat", "verified."].map((word) => (
+                  <motion.span
+                    key={`l2-${word}`}
+                    variants={wordReveal}
+                    transition={{ duration: 0.45, ease: BROADCAST_EASE }}
+                    className="inline-block bg-gradient-to-r from-[#00D68F] via-[#5EEBB9] to-[#F5B942] bg-clip-text text-transparent"
+                  >
+                    {word}
+                  </motion.span>
+                ))}
+              </span>
+            </motion.h1>
 
             <p className="max-w-xl text-base leading-relaxed text-[#B9C8D9] sm:text-lg">
               Experience low-latency ball-by-ball cricket commentary, sequence-safe
@@ -135,7 +156,7 @@ export function LandingContent() {
                   className="bg-[#00D68F] text-[#041B13] hover:bg-[#00e297]"
                 >
                   Create Fan Account
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <AppIcon name="arrowRight" size="xs" />
                 </Button>
               </Link>
               <Link href="/login">
@@ -151,15 +172,15 @@ export function LandingContent() {
 
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 pt-2 text-xs font-medium text-[#B9C8D9]">
               <span className="inline-flex items-center gap-1.5">
-                <Activity className="h-4 w-4 text-[#00D68F]" aria-hidden="true" />
+                <AppIcon name="activity" size="xs" className="text-[#00D68F]" />
                 Django Channels WebSockets
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <ShieldCheck className="h-4 w-4 text-[#F5B942]" aria-hidden="true" />
+                <AppIcon name="shieldCheck" size="xs" className="text-[#F5B942]" />
                 Server-Verified Roles &amp; Scoring
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-[#00D68F]" aria-hidden="true" />
+                <AppIcon name="sparkles" size="xs" className="text-[#00D68F]" />
                 Non-Blocking Gemini AI
               </span>
             </div>
@@ -179,15 +200,16 @@ export function LandingContent() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#F5B942]/35 bg-[#F5B942]/12 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#F5B942]">
-                    UI Preview
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-[#00D68F]/35 bg-[#00D68F]/15 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#00D68F]">
+                    <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[#00D68F]" />
+                    Demo Live Ready
                   </span>
                   <span className="font-mono text-xs text-[#A9B8CA]">
                     matchId: {HERO_MATCH_PREVIEW.matchId}
                   </span>
                 </div>
-                <span className="font-mono text-[11px] text-[#74869B]">
-                  Connects Stage 8
+                <span className="font-mono text-[11px] text-[#00D68F]">
+                  WebSocket Enabled
                 </span>
               </div>
 
@@ -246,14 +268,13 @@ export function LandingContent() {
                 </div>
               </div>
 
-              <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#00D68F]/20 bg-[#081525]/75 p-3.5 text-xs leading-relaxed text-[#A9B8CA]">
-                <span className="kb-live-dot mt-1 h-2 w-2 shrink-0 rounded-full bg-[#F5B942]" />
-                <span>
-                  Live balls, commentary, predictions, and fan chat stream here
-                  once the PostgreSQL simulator &amp; WebSockets connect in Stages
-                  7–9.
-                </span>
-              </div>
+              <Link
+                href="/matches/demo"
+                className="mt-5 flex items-center justify-between gap-2 rounded-xl border border-[#00D68F]/35 bg-[#00D68F]/12 px-4 py-3 text-xs font-semibold text-[#00D68F] transition-colors hover:bg-[#00D68F]/20"
+              >
+                <span>Open Live Match Centre (demo)</span>
+                <AppIcon name="arrowRight" size="xs" />
+              </Link>
             </div>
           </motion.div>
         </div>
@@ -281,7 +302,11 @@ export function LandingContent() {
                 Upcoming Match Previews
               </h2>
             </div>
-            <Badge variant="neutral">Sample Layout · Live Data in Stages 6–8</Badge>
+            <Link href="/matches">
+              <Badge variant="accent" className="cursor-pointer hover:brightness-110">
+                View All Matches →
+              </Badge>
+            </Link>
           </div>
 
           <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
@@ -301,7 +326,7 @@ export function LandingContent() {
                   <div className="flex items-center justify-between gap-2">
                     <Badge variant="highlight">{match.format}</Badge>
                     <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-                      <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                      <AppIcon name="schedule" size="xs" />
                       {match.statusLabel}
                     </span>
                   </div>
@@ -344,7 +369,7 @@ export function LandingContent() {
                   </div>
 
                   <p className="mt-auto flex items-center gap-1.5 border-t border-border pt-3 text-xs text-ink-secondary">
-                    <MapPin className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
+                    <AppIcon name="stadium" size="xs" tone="accent" />
                     {match.venue}
                   </p>
                 </Card>
@@ -368,10 +393,13 @@ export function LandingContent() {
                 Featured Cricket Clubs
               </h2>
             </div>
-            <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <Users className="h-4 w-4 text-accent" aria-hidden="true" />
-              Original club crests · API directory sync arrives in Stage 6
-            </span>
+            <Link
+              href="/teams"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-accent hover:underline"
+            >
+              <AppIcon name="players" size="xs" />
+              Browse full Teams Directory →
+            </Link>
           </div>
 
           <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
@@ -384,6 +412,7 @@ export function LandingContent() {
                 viewport={{ once: true, amount: 0.15 }}
                 transition={{ duration: 0.35, delay: idx * 0.04 }}
               >
+                <Link href="/teams" className="block h-full">
                 <Card
                   variant="interactive"
                   className="kb-card-elevate group flex h-full flex-col items-center gap-3.5 p-5 text-center"
@@ -406,6 +435,7 @@ export function LandingContent() {
                     </p>
                   </div>
                 </Card>
+                </Link>
               </motion.div>
             ))}
           </div>
@@ -430,9 +460,7 @@ export function LandingContent() {
         </div>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
-          {platformFeatures.map((feature, idx) => {
-            const Icon = feature.icon;
-            return (
+          {platformFeatures.map((feature, idx) => (
               <motion.div
                 key={feature.title}
                 variants={safeRise}
@@ -449,7 +477,7 @@ export function LandingContent() {
                     <span
                       className={`flex h-11 w-11 items-center justify-center rounded-xl border ${feature.iconTint}`}
                     >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+                      <AppIcon name={feature.icon} size="md" />
                     </span>
                     <Badge variant={feature.badgeVariant}>{feature.badge}</Badge>
                   </div>
@@ -459,8 +487,7 @@ export function LandingContent() {
                   </p>
                 </Card>
               </motion.div>
-            );
-          })}
+          ))}
         </div>
       </section>
 
@@ -487,7 +514,7 @@ export function LandingContent() {
               <Link href="/register">
                 <Button variant="primary" size="lg" shimmer>
                   Get Started
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  <AppIcon name="arrowRight" size="xs" />
                 </Button>
               </Link>
               <Link href="/login">

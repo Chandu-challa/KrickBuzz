@@ -45,8 +45,8 @@
 | **6** | External Team & Player Integration | Dec 22 | **Done** | Verified `cricketdata.org` free tier (100 hits/day), provider ABC, idempotent sync, `seed_directory`, `/api/teams` & `/api/players`, ADMIN `/sync`, frontend directory pages, 6 tests |
 | **7** | Cricket Simulator & Scoring Engine | Dec 23 | **Done** | Pure scoring engine (`matches/scoring.py`), atomic `record_delivery` + `on_commit` broadcast hook, `seed_demo_match`, `run_simulator` worker, ADMIN `/simulate` |
 | **8** | Match APIs & Scoreboard UI | Dec 23 | **Done** | `GET /api/matches`, `GET /api/matches/{id}`, `/balls?since={seq}`, `/matches` Hub & flagship `/matches/[id]` Match Centre UI |
-| **9** | Django Channels & WebSockets | Dec 24 | **Next — awaiting approval** | `/ws?matchId=demo&since=`, zero-gap replay, reconnect/duplicate/gap tests |
-| **10** | Predictions & Leaderboard | Dec 24 | Pending | Bucket predictions, locking, exact=10/adj=3 scoring, leaderboard & tests |
+| **9** | Django Channels & WebSockets | Dec 23 | **Done** | `/ws?matchId=demo&since=`, zero-gap replay + buffer + client dedupe/backoff/gap recovery, 6/6 WS tests passing |
+| **10** | Predictions & Leaderboard | Dec 24 | **Next — awaiting approval** | Bucket predictions, locking, exact=10/adj=3 scoring, leaderboard & tests |
 | **11** | Chat & Moderation | Dec 25 | Pending | Rate limit (5/10s), AI moderation, HTTP 422 rejection, real-time chat & tests |
 | **12** | AI Integration & Evaluation | Dec 25 | Pending | Async commentary, Ask the Match (DB-grounded), fallback, 15+ Q `AI_EVALUATION_REPORT.md` |
 | **13** | Full Product Integration | Dec 25 | Pending | Connect all pages, loading/empty/error states, accessibility, animations |
@@ -96,4 +96,10 @@
 - Implemented `GET /api/matches`, `GET /api/matches/{id}` (derived batting & bowling tables), `GET /api/matches/{id}/balls?since={seq}` (exact contract), and ADMIN-only `POST /api/matches/{id}/simulate` (`start`/`stop`/`toggle`/`step`).
 - Built `/matches` Hub and flagship `/matches/[id]` Match Centre UI with prominent monospaced scoreboard, CREX-style ball bubbles, Four/Six/Wicket flash badge, accessible tabs, ADMIN simulator controls, and Stage 8 REST catch-up polling.
 - Created `docs/STAGE_7_8_PREPARATION.md` (7 interview Q&As).
-- Next step: Await approval for **Stage 9 — Django Channels & WebSockets (20 pts!)**.
+### Stage 9 — 2026-12-23
+- Implemented `MatchStreamConsumer` (`realtime/consumers.py`), `realtime/routing.py` (`re_path(r"^ws/?$")`), and mounted WebSocket routing in `config/asgi.py`.
+- Enforced zero-gap replay: `group_add` before DB query, in-flight `live_buffer`, ascending replay drain, duplicate suppression (`seq <= max_sent_seq`), optional JWT validation, and pass-through `match_event` hook for Stages 10–12.
+- Built resilient frontend hook `hooks/use-match-socket.ts` (cursor replay, dedupe, gap-detection REST catch-up, exponential backoff + jitter) and integrated live WS status badge into `MatchCentre`.
+- Verified all 6 Channels WebSocket tests pass in `6.3s` (20-ball stream, multi-client `< 1s`, disconnect/reconnect replay, duplicate suppression, concurrent buffer race test, invalid param/token rejections).
+- Created `docs/STAGE_9_PREPARATION.md` anchored to Mandatory Walkthrough Question 1.
+- Next step: Await approval for **Stage 10 — Predictions & Leaderboard (15 pts)**.
