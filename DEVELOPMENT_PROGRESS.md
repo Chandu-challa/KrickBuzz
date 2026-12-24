@@ -50,8 +50,8 @@
 | **11** | Chat & Moderation | Dec 24 | **Done** | `GET/POST /chat`, 5-msg/10s rate limit (`429`), moderation (`422` reject, never broadcast), WS live delivery, AI hook ready for Stage 12, 6 tests |
 | **12** | AI Integration & Evaluation | Dec 25 | **Done (live key pending)** | `google-genai` provider (`8s` timeout), DB-grounded fallback, async post-commit commentary, chat moderation hook, `POST /api/matches/{id}/ask`, 21-Q `AI_EVALUATION_REPORT.md`, 6 tests passing |
 | **13** | Full Product Integration | Dec 25 | **Done** | `AskMatchPanel`, live WS commentary upgrade handler, `/admin-panel` Admin Console + role-aware Navbar link, icon-consistency sweep (`AppIcon`), 13/13 Next.js routes built |
-| **14** | Testing, Security & Performance | Dec 26 | **Next — awaiting approval** | Full suite, security audit, 10/50/100 client tests, `PERFORMANCE_TEST_REPORT.md` |
-| **15** | Deployment & Submission | Dec 26–27 | Pending | Vercel + Railway + Neon + Upstash, live smoke tests, final README & walkthrough prep |
+| **14** | Testing, Security & Performance | Dec 26 | **Done** | `64/64` tests OK, `check --deploy` 0 issues, 0 tracked secrets, `10/50/100` WS load benchmarks (`1,592` balls, `0` gaps, `0` dupes, `4/4` reconnect replay), `PERFORMANCE_TEST_REPORT.md`, `GEMINI_IMAGE_PROMPTS.md`, updated `README.md` |
+| **15** | Deployment & Submission | Dec 26–27 | **Next — awaiting user credentials/env** | Vercel + Railway + Neon + Upstash + Gemini live smoke tests, final submission checklist |
 
 ---
 
@@ -114,4 +114,10 @@
 - Built `frontend/components/matches/ask-match-panel.tsx`, added live `"commentary"` WS event handling in `use-match-socket.ts` + `match-centre.tsx`, built `/admin-panel` (`AdminDashboard` with simulator controls, KPI counters, health indicator, directory sync trigger), and added role-aware Admin link in `Navbar`.
 - Completed `<AppIcon>` consistency sweep across `match-centre.tsx`, `matches-hub.tsx`, `teams-directory.tsx`, `team-detail.tsx`, `players-directory.tsx`, and `player-detail.tsx`; verified `npm run lint` (0 errors/warnings), `tsc --noEmit`, and `npm run build` (**13/13 routes green**).
 - Created `docs/STAGE_12_13_PREPARATION.md` anchored to Mandatory Walkthrough Question 2.
-- Next step: Await approval for **Stage 14 — Testing, Security & Performance** (and live `GEMINI_API_KEY`/Neon/Upstash `.env` verification before Stage 15).
+### Post-Stage-13 Enhancements & Stage 14 — 2026-12-24
+- Upgraded all 5 clubs to balanced **11-player Playing XIs** (`55` total fictional players: `3 BAT / 1 WK / 3 AR / 4 BWL`), realistic batting/bowling order in `matches/services.py`, and role-grouped roster UI in `team-detail.tsx`.
+- Added post-login/signup redirect to `/matches/demo`, cross-process local WS DB watcher (when `REDIS_URL` is unset), SQLite busy timeout, LAN WS/API host resolution, instant synchronous scoreboard sync, full 360° oval stadium tracker (`Full Ground` / `Pitch Map` / `Wagon Wheel`), realistic speed/length/shot/wicket commentary, live crease strip, Fall of Wickets, Over-by-Over runs chart, both-innings scorecards/switchers, all **10 unique team combinations**, and **3 completed 2-innings past matches**.
+- **Stage 14 Verification:** `makemigrations --check` clean, `check --deploy` (`DJANGO_DEBUG=False`) **`0 issues`**, **`64/64` Django tests passing**, `0` tracked secrets (`git ls-files`), `0` secret leaks in frontend bundles, `eslint` `0 errors/0 warnings`, `tsc --noEmit` passed, `next build` **`13/13 routes green`**.
+- **Stage 14 Benchmarks (`backend/scripts/perf_benchmark.mjs`):** `1,592` consecutive balls (`0` gaps, `0` dupes); `10` clients `50/50` (`0%` loss, `38.0ms` avg spread); `50` clients `250/250` (`0%` loss, `362.7ms` avg spread); `100` clients `82/100` open (`410/410` delivered on open sockets, `0` dupes, `18` handshake errors documented honestly as SQLite/DB-watcher contention); reconnect replay `4/4` (`[1611..1614]`, `0` dupes, contiguous).
+- Created `PERFORMANCE_TEST_REPORT.md`, `GEMINI_IMAGE_PROMPTS.md`, `docs/STAGE_14_PREPARATION.md`, and finalized `README.md`.
+- Next step: **Stage 15 — Deployment & Submission** (awaiting Neon, Upstash, Gemini, Railway, and Vercel setup/credentials from user).
