@@ -18,6 +18,13 @@ interface ChatPanelProps {
   onMessageAccepted: (msg: ChatMessageItem) => void;
 }
 
+const QUICK_CHEERS = [
+  "What a shot!",
+  "Massive SIX!",
+  "Huge wicket!",
+  "Great bowling!",
+];
+
 export function ChatPanel({
   matchId,
   messages,
@@ -78,35 +85,55 @@ export function ChatPanel({
             </p>
           </div>
         ) : (
-          messages.map((m) => (
-            <motion.div
-              key={m.id}
-              initial={{ y: 6 }}
-              animate={{ y: 0 }}
-              transition={{ duration: 0.16 }}
-              className="rounded-xl border border-border bg-elevated/60 px-3.5 py-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold text-ink">{m.user_name}</span>
-                  {m.user_role === "ADMIN" && (
-                    <Badge variant="highlight" className="px-1.5 py-0 text-[9.5px]">
-                      ADMIN
-                    </Badge>
-                  )}
-                </div>
-                <span className="font-mono text-[10px] text-ink-muted">
-                  {new Date(m.created_at).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
+          messages.map((m) => {
+            const initials = (m.user_name || "F")
+              .split(" ")
+              .map((w) => w[0])
+              .join("")
+              .slice(0, 2)
+              .toUpperCase();
+            return (
+              <motion.div
+                key={m.id}
+                initial={{ y: 6 }}
+                animate={{ y: 0 }}
+                transition={{ duration: 0.16 }}
+                className="flex items-start gap-2.5 rounded-xl border border-border bg-elevated/60 px-3.5 py-2.5"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-extrabold ${
+                    m.user_role === "ADMIN"
+                      ? "bg-highlight/20 text-highlight ring-1 ring-highlight/40"
+                      : "bg-accent/15 text-accent ring-1 ring-accent/35"
+                  }`}
+                >
+                  {initials}
                 </span>
-              </div>
-              <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-                {m.text}
-              </p>
-            </motion.div>
-          ))
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-ink">{m.user_name}</span>
+                      {m.user_role === "ADMIN" && (
+                        <Badge variant="highlight" className="px-1.5 py-0 text-[9.5px]">
+                          ADMIN
+                        </Badge>
+                      )}
+                    </div>
+                    <span className="font-mono text-[10px] text-ink-muted">
+                      {new Date(m.created_at).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
+                    {m.text}
+                  </p>
+                </div>
+              </motion.div>
+            );
+          })
         )}
         <div ref={endRef} />
       </div>
@@ -140,28 +167,47 @@ export function ChatPanel({
             </Link>
           </div>
         ) : (
-          <form onSubmit={handleSend} className="flex gap-2">
-            <input
-              type="text"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              maxLength={500}
-              placeholder="Cheer your team..."
-              aria-label="Chat message"
-              className="h-11 flex-1 rounded-xl border border-border bg-canvas px-4 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
-            />
-            <Button
-              type="submit"
-              variant="primary"
-              size="md"
-              isLoading={sending}
-              disabled={!text.trim()}
-              aria-label="Send chat message"
-            >
-              <AppIcon name="send" size="xs" />
-              <span className="hidden sm:inline">Send</span>
-            </Button>
-          </form>
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_CHEERS.map((cheer) => (
+                <button
+                  key={cheer}
+                  type="button"
+                  onClick={() => setText(cheer)}
+                  className="cursor-pointer rounded-full border border-border bg-elevated/70 px-2.5 py-1 text-[11px] font-medium text-ink-secondary transition-colors hover:border-accent/50 hover:text-accent"
+                >
+                  {cheer}
+                </button>
+              ))}
+            </div>
+            <form onSubmit={handleSend} className="flex gap-2">
+              <input
+                type="text"
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                maxLength={500}
+                placeholder="Cheer your team..."
+                aria-label="Chat message"
+                className="h-11 flex-1 rounded-xl border border-border bg-canvas px-4 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                size="md"
+                isLoading={sending}
+                disabled={!text.trim()}
+                aria-label="Send chat message"
+              >
+                <AppIcon name="send" size="xs" />
+                <span className="hidden sm:inline">Send</span>
+              </Button>
+            </form>
+            {text.length >= 420 && (
+              <p className="text-right font-mono text-[10px] text-ink-muted">
+                {text.length}/500
+              </p>
+            )}
+          </div>
         )}
       </div>
     </Card>

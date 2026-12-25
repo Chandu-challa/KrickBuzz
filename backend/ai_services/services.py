@@ -67,7 +67,7 @@ def _commentary_worker(ball_id: int) -> None:
             system_prompt=COMMENTARY_SYSTEM_PROMPT,
             user_prompt=json.dumps(delivery_facts),
             temperature=0.35,
-            max_output_tokens=60,
+            max_output_tokens=140,
         ).strip().strip('"')
 
         if not line or len(line) > 220:
@@ -135,7 +135,7 @@ def ask_the_match(
             system_prompt=ASK_SYSTEM_PROMPT,
             user_prompt=user_prompt,
             temperature=0.05,
-            max_output_tokens=200,
+            max_output_tokens=300,
         )
         return {"answer": answer, "source": active_provider.name}
     except AIUnavailableError:
@@ -155,7 +155,7 @@ def moderate_with_gemini(text: str) -> ModerationResult | None:
         system_prompt=MODERATION_SYSTEM_PROMPT,
         user_prompt=f"MESSAGE:\n{text[:500]}",
         temperature=0.0,
-        max_output_tokens=80,
+        max_output_tokens=120,
     )
     cleaned = raw.strip().removeprefix("```json").removeprefix("```").removesuffix("```").strip()
     parsed = json.loads(cleaned)

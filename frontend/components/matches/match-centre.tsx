@@ -798,6 +798,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         </Card>
       )}
 
+      {/* DESKTOP 2-COLUMN BROADCAST LAYOUT (Left: Tabs + Panels, Right: Sticky Live Pulse Rail) */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-5">
+
       {/* ACCESSIBLE TABS */}
       <div
         role="tablist"
@@ -1163,6 +1167,134 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       {tab === "ask" && <AskMatchPanel matchId={match.id} />}
       </motion.div>
       </AnimatePresence>
+
+      </div>
+
+      {/* RIGHT STICKY LIVE PULSE SIDEBAR (Desktop) */}
+      <aside aria-label="Live match pulse" className="space-y-4 lg:sticky lg:top-24">
+        {/* Mini Live Leaderboard Top 3 */}
+        <Card className="space-y-3 p-4">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-highlight">
+              <AppIcon name="trophy" size="xs" />
+              Top Predictors
+            </span>
+            <button
+              type="button"
+              onClick={() => setTab("leaderboard")}
+              className="cursor-pointer text-[11px] font-semibold text-accent hover:underline"
+            >
+              View all
+            </button>
+          </div>
+          {leaderboard.length === 0 ? (
+            <p className="text-xs text-ink-muted">
+              No scores yet — predict the next over to claim #1!
+            </p>
+          ) : (
+            <div className="space-y-2">
+              {leaderboard.slice(0, 3).map((entry) => (
+                <div
+                  key={entry.user_id}
+                  className="flex items-center justify-between rounded-xl border border-border bg-elevated/45 px-3 py-2 text-xs"
+                >
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="font-mono font-extrabold text-highlight">
+                      #{entry.rank}
+                    </span>
+                    <span className="truncate font-semibold text-ink">
+                      {entry.name}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-mono font-extrabold text-accent">
+                    {entry.points} pts
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <Button
+            variant="highlight"
+            size="sm"
+            className="w-full"
+            onClick={() => setTab("predictions")}
+          >
+            <AppIcon name="predict" size="xs" />
+            Predict Next Over
+          </Button>
+        </Card>
+
+        {/* Quick Fan Chat Card */}
+        <Card className="space-y-3 p-4">
+          <div className="flex items-center justify-between">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
+              <AppIcon name="chat" size="xs" />
+              Fan Chat
+            </span>
+            <Badge variant="neutral" className="px-2 py-0 text-[10px]">
+              {chatMessages.length} msgs
+            </Badge>
+          </div>
+          {chatMessages.length === 0 ? (
+            <p className="text-xs text-ink-muted">
+              Join live fans with AI moderation &amp; 5/10s rate limit.
+            </p>
+          ) : (
+            <div className="space-y-1.5">
+              {chatMessages.slice(-2).map((msg) => (
+                <div
+                  key={`side-${msg.id}`}
+                  className="rounded-lg border border-border bg-elevated/40 px-2.5 py-1.5 text-xs"
+                >
+                  <span className="font-bold text-ink">{msg.user_name}: </span>
+                  <span className="text-ink-secondary">{msg.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="w-full"
+            onClick={() => setTab("chat")}
+          >
+            <AppIcon name="send" size="xs" />
+            Open Fan Chat
+          </Button>
+        </Card>
+
+        {/* Quick Grounded AI Card */}
+        <Card className="space-y-2.5 border-accent/30 bg-accent/5 p-4">
+          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-accent">
+            <AppIcon name="sparkles" size="xs" />
+            Ask the Match AI
+          </div>
+          <p className="text-xs leading-relaxed text-ink-secondary">
+            Get instant factual answers grounded strictly in live match data — never invented stats.
+          </p>
+          <Button
+            variant="primary"
+            size="sm"
+            className="w-full"
+            onClick={() => setTab("ask")}
+          >
+            <AppIcon name="bot" size="xs" />
+            Ask a Question
+          </Button>
+        </Card>
+
+        {/* Stream Health Micro-Card */}
+        <div className="flex items-center justify-between rounded-xl border border-border bg-surface px-3.5 py-2.5 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 text-ink-secondary">
+            <AppIcon name="activity" size="xs" tone="accent" />
+            Stream Status
+          </span>
+          <span className="font-mono font-bold text-accent">
+            {socketBadgeProps(wsStatus).label} · #{balls.length > 0 ? balls[balls.length - 1].seq : 0}
+          </span>
+        </div>
+      </aside>
+      </div>
 
       {/* Non-blocking live FOUR / SIX / WICKET celebration overlay (suppressed on replay) */}
       <BroadcastEventOverlay ball={flashBall} />

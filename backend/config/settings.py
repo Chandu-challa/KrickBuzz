@@ -234,7 +234,12 @@ SIMPLE_JWT = {
     "USER_ID_CLAIM": "user_id",
 }
 
-# AI & external provider settings (never exposed to frontend)
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip()
-CRICKET_API_KEY = os.getenv("CRICKET_API_KEY", "").strip()
+# AI & external provider settings (never exposed to frontend).
+# Defensively strip accidental surrounding quotes from dashboard env editors.
+def _env_secret(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip().strip('"').strip("'").strip()
+
+
+GEMINI_API_KEY = _env_secret("GEMINI_API_KEY")
+GEMINI_MODEL = _env_secret("GEMINI_MODEL", "gemini-2.5-flash") or "gemini-2.5-flash"
+CRICKET_API_KEY = _env_secret("CRICKET_API_KEY")

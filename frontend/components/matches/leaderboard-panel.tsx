@@ -41,6 +41,40 @@ export function LeaderboardPanel({
         <Badge variant="neutral">{entries.length} ranked</Badge>
       </div>
 
+      {/* Top-3 Podium Highlight when 3+ fans are ranked */}
+      {entries.length >= 3 && (
+        <div className="grid grid-cols-3 gap-2.5 border-b border-border bg-elevated/35 p-4">
+          {[entries[1], entries[0], entries[2]].map((podium, idx) => {
+            const place = idx === 1 ? 1 : idx === 0 ? 2 : 3;
+            const accentClass =
+              place === 1
+                ? "border-highlight/60 bg-highlight/15 -mt-1.5"
+                : place === 2
+                  ? "border-ink-secondary/35 bg-surface"
+                  : "border-accent/40 bg-accent/10";
+            return (
+              <div
+                key={`pod-${podium.user_id}`}
+                className={`flex flex-col items-center gap-1 rounded-2xl border p-3 text-center ${accentClass}`}
+              >
+                <span className="font-mono text-[11px] font-extrabold text-highlight">
+                  #{place}
+                </span>
+                <p className="w-full truncate text-xs font-bold text-ink">
+                  {podium.name}
+                </p>
+                <p className="font-mono text-lg font-black tabular-nums text-highlight">
+                  <AnimatedCounter value={podium.points} />
+                </p>
+                <p className="text-[10px] text-ink-muted">
+                  {podium.exact_hits} exact
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       <div className="divide-y divide-border">
         {entries.map((entry) => {
           const isMe =
