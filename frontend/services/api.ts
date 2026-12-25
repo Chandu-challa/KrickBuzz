@@ -1,3 +1,4 @@
+import { clearAuthSession } from "@/lib/auth-storage";
 import { resolveApiUrl } from "@/lib/config";
 
 export class ApiError extends Error {
@@ -43,6 +44,16 @@ export async function apiRequest<T>(
     : await response.text();
 
   if (!response.ok) {
+    // If a stored JWT is expired or invalidated (e.g., secret rotation),
+    // clear the stale session automatically instead of leaving broken controls.
+    if (response.status === 401 && token) {
+      clearAuthSession();
+      throw new ApiError(
+        "Your session expired. Please sign in again.",
+        401,
+        body
+      );
+    }
     const message =
       typeof body === "object" && body !== null && "detail" in body
         ? String((body as { detail: unknown }).detail)
