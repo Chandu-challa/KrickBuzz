@@ -93,11 +93,14 @@ class MatchSummarySerializer(serializers.ModelSerializer):
         ]
 
     def _ordered_innings(self, obj: Match) -> list[Innings]:
+        cached = getattr(obj, "_recent_innings", None)
+        if cached is not None:
+            return cached
         return sorted(obj.innings.all(), key=lambda i: i.innings_number)
 
     def get_current_innings(self, obj: Match):
         inn = next(
-            (i for i in obj.innings.all() if i.innings_number == obj.current_innings_number),
+            (i for i in self._ordered_innings(obj) if i.innings_number == obj.current_innings_number),
             None,
         )
         return InningsSummarySerializer(inn).data if inn else None

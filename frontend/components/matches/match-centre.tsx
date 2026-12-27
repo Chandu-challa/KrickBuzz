@@ -134,15 +134,12 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   }, []);
 
   const loadSnapshot = React.useCallback(async () => {
-    const [data, allBalls] = await Promise.all([
-      fetchMatchDetail(matchId),
-      fetchBallsSince(matchId, 0),
-    ]);
+    const data = await fetchMatchDetail(matchId);
     if (!mountedRef.current) return;
     setDetail(data);
     lastSeqRef.current = data.last_seq;
     setInitialLastSeq(data.last_seq);
-    setBalls(allBalls.balls);
+    setBalls(data.recent_balls ?? []);
   }, [matchId]);
 
   const mergeIncomingBalls = React.useCallback(
@@ -158,7 +155,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           }
         }
         merged.sort((a, b) => a.seq - b.seq);
-        return merged;
+        // Cap in-memory window so long-lived tabs stay fast.
+        return merged.length > 200 ? merged.slice(-200) : merged;
       });
       const newest = incoming[incoming.length - 1];
       lastSeqRef.current = Math.max(lastSeqRef.current, newest.seq);
@@ -245,16 +243,15 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     let active = true;
     Promise.all([
       fetchMatchDetail(matchId),
-      fetchBallsSince(matchId, 0),
       fetchLeaderboard(matchId).catch(() => ({ match_id: matchId, leaderboard: [] })),
       fetchChatMessages(matchId).catch(() => ({ messages: [] })),
     ])
-      .then(([data, allBalls, lbRes, chatRes]) => {
+      .then(([data, lbRes, chatRes]) => {
         if (!active) return;
         setDetail(data);
         lastSeqRef.current = data.last_seq;
         setInitialLastSeq(data.last_seq);
-        setBalls(allBalls.balls);
+        setBalls(data.recent_balls ?? []);
         setLeaderboard(lbRes.leaderboard);
         setChatMessages(chatRes.messages);
         setError(null);

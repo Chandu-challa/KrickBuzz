@@ -217,3 +217,27 @@ class SimulatorAndMatchAPITests(TestCase):
         stop_res = self.client.post("/api/matches/demo/simulate", {"action": "stop"}, format="json", **headers)
         self.assertEqual(stop_res.status_code, 200)
         self.assertFalse(stop_res.json()["simulator_running"])
+
+    def test_match_detail_caps_archived_demo_innings_without_breaking_replay(self):
+        # Roll over 4 innings (overs_limit=1, 20 legal balls -> innings 1,2,3 complete, 4 active).
+        Match.objects.filter(id="demo").update(overs_limit=1)
+        for _ in range(20):
+            record_delivery(
+                "demo",
+                outcome=DeliveryOutcome(Ball.DeliveryType.SINGLE, Ball.ExtraType.NONE, 1, 0, True),
+            )
+
+        self.assertEqual(Innings.objects.filter(match=self.demo).count(), 4)
+
+        detail_res = self.client.get("/api/matches/demo")
+        self.assertEqual(detail_res.status_code, 200)
+        payload = detail_res.json()
+        self.assertEqual(payload["last_seq"], 20)
+        self.assertEqual([i["innings_number"] for i in payload["innings"]], [3, 4])
+        self.assertEqual(sorted(payload["innings_stats"].keys()), ["3", "4"])
+        self.assertEqual([b["seq"] for b in payload["recent_balls"]], list(range(1, 21)))
+
+        # Mandatory replay contract must STILL return every persisted ball strictly after since.
+        replay_res = self.client.get("/api/matches/demo/balls?since=0")
+        self.assertEqual(replay_res.status_code, 200)
+        self.assertEqual([b["seq"] for b in replay_res.json()["balls"]], list(range(1, 21)))

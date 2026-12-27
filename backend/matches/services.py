@@ -364,7 +364,20 @@ def record_delivery(
 
 def compute_innings_stats(innings: Innings) -> dict:
     """Derive exact batting & bowling scorecards strictly from persisted Ball rows."""
-    balls = Ball.objects.filter(innings=innings).order_by("seq")
+    balls = (
+        Ball.objects.filter(innings=innings)
+        .values(
+            "batter_name",
+            "batter_runs",
+            "extra_type",
+            "is_wicket",
+            "wicket_type",
+            "bowler_name",
+            "is_legal",
+            "total_runs",
+        )
+        .order_by("seq")
+    )
 
     batting_map: dict[str, dict] = defaultdict(
         lambda: {"name": "", "runs": 0, "balls": 0, "fours": 0, "sixes": 0, "out": False, "dismissal": ""}
@@ -374,34 +387,34 @@ def compute_innings_stats(innings: Innings) -> dict:
     )
 
     for b in balls:
-        b_name = b.batter_name or "Batter"
+        b_name = b["batter_name"] or "Batter"
         bat = batting_map[b_name]
         bat["name"] = b_name
-        bat["runs"] += b.batter_runs
+        bat["runs"] += b["batter_runs"]
         # Wides do not count as a ball faced by the batter.
-        if b.extra_type != Ball.ExtraType.WIDE:
+        if b["extra_type"] != Ball.ExtraType.WIDE:
             bat["balls"] += 1
-        if b.batter_runs == 4:
+        if b["batter_runs"] == 4:
             bat["fours"] += 1
-        if b.batter_runs == 6:
+        if b["batter_runs"] == 6:
             bat["sixes"] += 1
-        if b.is_wicket:
+        if b["is_wicket"]:
             bat["out"] = True
-            bat["dismissal"] = b.wicket_type.replace("_", " ") or "out"
+            bat["dismissal"] = (b["wicket_type"] or "").replace("_", " ") or "out"
 
-        bw_name = b.bowler_name or "Bowler"
+        bw_name = b["bowler_name"] or "Bowler"
         bowl = bowling_map[bw_name]
         bowl["name"] = bw_name
-        if b.is_legal:
+        if b["is_legal"]:
             bowl["legal_balls"] += 1
         # Byes & leg-byes do not count against the bowler's conceded runs.
-        if b.extra_type not in {Ball.ExtraType.BYE, Ball.ExtraType.LEG_BYE}:
-            bowl["runs"] += b.total_runs
-        if b.extra_type == Ball.ExtraType.WIDE:
+        if b["extra_type"] not in {Ball.ExtraType.BYE, Ball.ExtraType.LEG_BYE}:
+            bowl["runs"] += b["total_runs"]
+        if b["extra_type"] == Ball.ExtraType.WIDE:
             bowl["wides"] += 1
-        if b.extra_type == Ball.ExtraType.NO_BALL:
+        if b["extra_type"] == Ball.ExtraType.NO_BALL:
             bowl["no_balls"] += 1
-        if b.is_wicket and b.wicket_type != "run_out":
+        if b["is_wicket"] and b["wicket_type"] != "run_out":
             bowl["wickets"] += 1
 
     batting_rows = [

@@ -1,5 +1,6 @@
 # Task instructions (kept out of Git)
 Task.txt
+Task\[1\].txt
 
 # Environment variables and secrets
 .env

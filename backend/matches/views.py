@@ -45,18 +45,24 @@ class MatchDetailView(APIView):
 
     def get(self, request, match_id: str):
         match = get_object_or_404(
-            Match.objects.select_related("team_a", "team_b").prefetch_related(
-                "innings__batting_team", "innings__bowling_team"
-            ),
+            Match.objects.select_related("team_a", "team_b"),
             id=match_id,
         )
-        innings_list = list(match.innings.all().order_by("innings_number"))
+        # Only load & compute stats for the latest 2 innings so endless 'demo'
+        # rollover never causes an N+1 scan across hundreds of archived innings.
+        innings_list = list(
+            match.innings.select_related("batting_team", "bowling_team")
+            .order_by("-innings_number")[:2]
+        )
+        innings_list.reverse()
+        match._recent_innings = innings_list
+
         current_inn = next(
             (i for i in innings_list if i.innings_number == match.current_innings_number),
             innings_list[-1] if innings_list else None,
         )
 
-        # Compute full batting & bowling tables for every innings (supports 1st & 2nd innings tabs!).
+        # Full batting & bowling tables for the active pair of innings (supports 1st & 2nd tabs).
         innings_stats = {
             str(inn.innings_number): compute_innings_stats(inn)
             for inn in innings_list
@@ -66,13 +72,19 @@ class MatchDetailView(APIView):
             if current_inn
             else {"batting": [], "bowling": []}
         )
+        # Return the latest 60 deliveries (~10 overs) so Match Centre loads fast with
+        # rich commentary, Over-by-Over bars, and Fall of Wickets in a single request.
         recent_qs = (
             Ball.objects.filter(match=match)
             .select_related("innings")
-            .order_by("-seq")[:12]
+            .order_by("-seq")[:60]
         )
         recent_balls = [serialize_ball_event(b) for b in reversed(list(recent_qs))]
-        last_seq = Ball.objects.filter(match=match).aggregate(m=Max("seq"))["m"] or 0
+        last_seq = (
+            recent_balls[-1]["seq"]
+            if recent_balls
+            else (Ball.objects.filter(match=match).aggregate(m=Max("seq"))["m"] or 0)
+        )
 
         return Response(
             {
