@@ -35,7 +35,7 @@ export function LoginForm() {
   React.useEffect(() => {
     if (!redirecting) return;
     const id = window.setTimeout(() => {
-      router.replace("/matches/demo");
+      router.replace("/matches/live");
     }, 450);
     return () => window.clearTimeout(id);
   }, [redirecting, router]);
@@ -72,7 +72,7 @@ export function LoginForm() {
         rememberMe
       );
       setFormSuccess(
-        `Welcome back, ${response.user.name}! Opening live scoreboard...`
+        `Welcome back, ${response.user.name}! Opening live matches...`
       );
       setRedirecting(true);
     } catch (err: unknown) {
@@ -249,7 +249,7 @@ export function LoginForm() {
           />
         )}
         <span className="relative z-10">
-          {isSubmitting ? "Signing in..." : "Sign In to Live Centre"}
+          {isSubmitting ? "Signing in..." : "Sign In to Live Matches"}
         </span>
         {!isSubmitting && (
           <ArrowRight

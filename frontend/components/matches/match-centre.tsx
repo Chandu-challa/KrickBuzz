@@ -165,19 +165,27 @@ export function MatchCentre({ matchId }: { matchId: string }) {
       setDetail((prev) => {
         if (!prev || !prev.match.current_innings) return prev;
         if (newest.innings !== prev.match.current_innings.innings_number) return prev;
+        const updatedScore = {
+          total_runs: newest.score.total_runs,
+          wickets: newest.score.wickets,
+          legal_balls: newest.score.legal_balls,
+          overs: newest.score.overs,
+          crr: newest.score.crr,
+        };
         return {
           ...prev,
           last_seq: Math.max(prev.last_seq, newest.seq),
+          innings: prev.innings.map((item) =>
+            item.innings_number === newest.innings
+              ? { ...item, ...updatedScore }
+              : item
+          ),
           match: {
             ...prev.match,
             status: "LIVE",
             current_innings: {
               ...prev.match.current_innings,
-              total_runs: newest.score.total_runs,
-              wickets: newest.score.wickets,
-              legal_balls: newest.score.legal_balls,
-              overs: newest.score.overs,
-              crr: newest.score.crr,
+              ...updatedScore,
             },
           },
         };
@@ -442,13 +450,23 @@ export function MatchCentre({ matchId }: { matchId: string }) {
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       {/* Top breadcrumb */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          href="/matches"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-accent"
-        >
-          <AppIcon name="arrowLeft" size="xs" />
-          All Matches
-        </Link>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            href="/matches/live"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-accent"
+          >
+            <AppIcon name="arrowLeft" size="xs" />
+            Live Matches
+          </Link>
+          <span className="h-3.5 w-px bg-border" aria-hidden="true" />
+          <Link
+            href="/matches"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-secondary hover:text-accent"
+          >
+            <AppIcon name="scoreboard" size="xs" />
+            All Matches
+          </Link>
+        </div>
         <div className="flex items-center gap-2.5">
           <Badge variant={socketBadgeProps(wsStatus).variant}>
             {socketBadgeProps(wsStatus).label}

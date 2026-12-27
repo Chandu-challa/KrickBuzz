@@ -40,7 +40,7 @@ export function RegisterForm() {
   React.useEffect(() => {
     if (!redirecting) return;
     const id = window.setTimeout(() => {
-      router.replace("/matches/demo");
+      router.replace("/matches/live");
     }, 450);
     return () => window.clearTimeout(id);
   }, [redirecting, router]);
@@ -100,7 +100,7 @@ export function RegisterForm() {
         user: response.user,
       });
       setFormSuccess(
-        `Account created for ${response.user.name}! Opening live scoreboard...`
+        `Account created for ${response.user.name}! Opening live matches...`
       );
       reset();
       setRedirecting(true);

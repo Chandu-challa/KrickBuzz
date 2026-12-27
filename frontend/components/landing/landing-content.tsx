@@ -580,10 +580,10 @@ export function LandingContent() {
               </div>
 
               <Link
-                href="/matches/demo"
+                href="/matches/live"
                 className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-[#00D68F]/40 bg-[#00D68F]/15 px-4 py-3 text-xs font-bold text-[#00D68F] transition-colors hover:bg-[#00D68F]/25"
               >
-                <span>Watch Full Live Match Centre</span>
+                <span>Browse Live Matches</span>
                 <AppIcon name="arrowRight" size="xs" />
               </Link>
             </div>

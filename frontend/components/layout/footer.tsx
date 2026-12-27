@@ -24,8 +24,8 @@ export function Footer() {
             </h3>
             <ul className="space-y-2 text-sm text-ink-secondary">
               <li>
-                <Link href="/matches/demo" className="hover:text-accent">
-                  Live Match Centre
+                <Link href="/matches/live" className="hover:text-accent">
+                  Live Matches
                 </Link>
               </li>
               <li>

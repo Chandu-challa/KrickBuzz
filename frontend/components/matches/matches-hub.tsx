@@ -197,10 +197,10 @@ export function MatchesHub() {
           </p>
         </div>
 
-        <Link href="/matches/demo">
+        <Link href="/matches/live">
           <Button variant="primary" size="sm" shimmer>
             <AppIcon name="live" size="xs" />
-            Open Demo Match
+            Live Matches
           </Button>
         </Link>
       </div>

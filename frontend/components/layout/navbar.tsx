@@ -17,7 +17,7 @@ import {
 import type { IconName } from "@/lib/icons";
 
 const navLinks: Array<{ href: string; label: string; icon: IconName }> = [
-  { href: "/matches/demo", label: "Live Match", icon: "live" },
+  { href: "/matches/live", label: "Live Matches", icon: "live" },
   { href: "/matches", label: "Matches", icon: "scoreboard" },
   { href: "/teams", label: "Teams", icon: "teams" },
   { href: "/players", label: "Players", icon: "players" },
@@ -136,7 +136,7 @@ export function Navbar() {
               </Link>
               <Link href="/register">
                 <Button variant="primary" size="sm" shimmer>
-                  Get Started
+                  Sign Up
                 </Button>
               </Link>
             </>
@@ -236,7 +236,7 @@ export function Navbar() {
                   </Link>
                   <Link href="/register" onClick={() => setOpen(false)}>
                     <Button variant="primary" className="w-full" size="sm">
-                      Get Started
+                      Sign Up
                     </Button>
                   </Link>
                 </div>
