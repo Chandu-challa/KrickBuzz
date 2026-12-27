@@ -113,14 +113,14 @@ def ensure_demo_match() -> Match:
 
 def seed_past_completed_matches() -> list[str]:
     """
-    Idempotently simulate 3 realistic past 2-innings completed matches (T5 quick thrillers)
+    Idempotently simulate 3 realistic past 2-innings completed matches (full 20-over T20s)
     using the real scoring engine & persisted Ball rows (zero fabricated static JSON).
     """
     ensure_demo_match()
     targets = [
-        ("fixture-ws-hp", 5, 202601),
-        ("fixture-br-df", 5, 202602),
-        ("fixture-kc-br", 5, 202603),
+        ("fixture-ws-hp", 20, 202601),
+        ("fixture-br-df", 20, 202602),
+        ("fixture-kc-br", 20, 202603),
     ]
     completed_ids: list[str] = []
 
@@ -128,8 +128,12 @@ def seed_past_completed_matches() -> list[str]:
         match = Match.objects.filter(id=match_id).first()
         if not match:
             continue
-        # Never overwrite an already-played match.
-        if Ball.objects.filter(match=match).exists() and match.status == Match.Status.COMPLETED:
+        # Never overwrite an already-played match at the target overs limit.
+        if (
+            match.overs_limit == overs_limit
+            and Ball.objects.filter(match=match).exists()
+            and match.status == Match.Status.COMPLETED
+        ):
             completed_ids.append(match_id)
             continue
 
@@ -164,7 +168,9 @@ def seed_past_completed_matches() -> list[str]:
         safety = 0
         while safety < overs_limit * 12:
             safety += 1
-            record_delivery(match.id, rng=rng, continuous_demo=False)
+            record_delivery(
+                match.id, rng=rng, continuous_demo=False, emit_events=False
+            )
             inn1 = Innings.objects.get(match=match, innings_number=1)
             if inn1.is_completed:
                 break
@@ -184,7 +190,9 @@ def seed_past_completed_matches() -> list[str]:
         safety = 0
         while safety < overs_limit * 12:
             safety += 1
-            record_delivery(match.id, rng=rng, continuous_demo=False)
+            record_delivery(
+                match.id, rng=rng, continuous_demo=False, emit_events=False
+            )
             inn2 = Innings.objects.get(match=match, innings_number=2)
             if inn2.total_runs > first_total:
                 inn2.is_completed = True
@@ -248,6 +256,7 @@ def record_delivery(
     outcome: DeliveryOutcome | None = None,
     rng: random.Random | None = None,
     continuous_demo: bool = True,
+    emit_events: bool = True,
 ) -> Ball:
     """
     Persist one delivery atomically with row-level lock and monotonic seq number.
@@ -360,20 +369,21 @@ def record_delivery(
     match_id_snapshot = match.id
     ball_id_snapshot = ball.id
 
-    # Never broadcast before PostgreSQL commits the transaction!
-    def _post_commit():
-        broadcast_payload(match_id_snapshot, event_payload)
-        if leaderboard_event is not None:
-            broadcast_match_event(match_id_snapshot, leaderboard_event)
-        # Fire-and-forget async AI commentary strictly AFTER live ball broadcast.
-        try:
-            from ai_services.services import enqueue_ball_commentary
+    if emit_events:
+        # Never broadcast before PostgreSQL commits the transaction!
+        def _post_commit():
+            broadcast_payload(match_id_snapshot, event_payload)
+            if leaderboard_event is not None:
+                broadcast_match_event(match_id_snapshot, leaderboard_event)
+            # Fire-and-forget async AI commentary strictly AFTER live ball broadcast.
+            try:
+                from ai_services.services import enqueue_ball_commentary
 
-            enqueue_ball_commentary(ball_id_snapshot)
-        except Exception:
-            pass
+                enqueue_ball_commentary(ball_id_snapshot)
+            except Exception:
+                pass
 
-    transaction.on_commit(_post_commit)
+        transaction.on_commit(_post_commit)
     return ball
 
 
