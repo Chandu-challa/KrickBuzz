@@ -65,6 +65,7 @@ export function PredictionsPanel({
   const [milestoneChoices, setMilestoneChoices] = React.useState<Record<number, string>>({});
   const [milestoneBusy, setMilestoneBusy] = React.useState<number | null>(null);
   const [loadingState, setLoadingState] = React.useState(true);
+  const [loadError, setLoadError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [feedback, setFeedback] = React.useState<{
     tone: "success" | "error";
@@ -84,6 +85,7 @@ export function PredictionsPanel({
       setPredictions(res.predictions);
       setMilestones(res.milestones ?? []);
       setMilestonePreds(res.milestone_predictions ?? []);
+      setLoadError(null);
       setSelectedOver((prev) =>
         prev !== null && validOpenOvers.includes(prev) ? prev : res.next_open.over
       );
@@ -100,6 +102,24 @@ export function PredictionsPanel({
     []
   );
 
+  const retryLoad = React.useCallback(async () => {
+    if (!token) return;
+    setLoadingState(true);
+    setLoadError(null);
+    try {
+      const res = await fetchMyPredictions(matchId, token);
+      applyResponse(res);
+    } catch (err: unknown) {
+      setLoadError(
+        err instanceof ApiError
+          ? err.message
+          : "Could not load prediction status from backend."
+      );
+    } finally {
+      setLoadingState(false);
+    }
+  }, [matchId, token, applyResponse]);
+
   React.useEffect(() => {
     if (!token) return;
     let active = true;
@@ -108,7 +128,14 @@ export function PredictionsPanel({
         if (!active) return;
         applyResponse(res);
       })
-      .catch(() => undefined)
+      .catch((err: unknown) => {
+        if (!active) return;
+        setLoadError(
+          err instanceof ApiError
+            ? err.message
+            : "Could not load prediction status from backend."
+        );
+      })
       .finally(() => {
         if (active) setLoadingState(false);
       });
@@ -126,7 +153,7 @@ export function PredictionsPanel({
       (p) => p.innings === activeInnings && p.over === activeTargetOver
     );
 
-  const noOpenOvers = !loadingState && openOvers.length === 0;
+  const noOpenOvers = !loadingState && !loadError && openOvers.length === 0;
   const scoredOverCount = predictions.filter((p) => p.is_scored).length;
   const scoredMsCount = milestonePreds.filter((p) => p.is_scored).length;
   const exactHits =
@@ -381,14 +408,20 @@ export function PredictionsPanel({
               </span>
               <div>
                 <h2 className="text-base font-bold text-ink">
-                  {loadingState || activeInnings === null || activeTargetOver === null
+                  {loadingState
                     ? "Loading next open over..."
-                    : noOpenOvers
-                      ? `Innings ${activeInnings} predictions closed`
-                      : `Predict Innings ${activeInnings}, Over ${activeTargetOver}`}
+                    : loadError
+                      ? "Unable to load predictions"
+                      : activeInnings === null || activeTargetOver === null
+                        ? "Predictions unavailable"
+                        : noOpenOvers
+                          ? `Innings ${activeInnings} predictions closed`
+                          : `Predict Innings ${activeInnings}, Over ${activeTargetOver}`}
                 </h2>
                 <p className="text-xs text-ink-secondary">
-                  Past and started overs are locked automatically. Pick any upcoming over below.
+                  {loadError
+                    ? "The backend predictions endpoint returned an error. Ensure migrations are applied."
+                    : "Past and started overs are locked automatically. Pick any upcoming over below."}
                 </p>
               </div>
             </div>
@@ -397,7 +430,7 @@ export function PredictionsPanel({
               variant={
                 loadingState
                   ? "neutral"
-                  : noOpenOvers
+                  : loadError || noOpenOvers
                     ? "wicket"
                     : alreadyPredictedSelectedOver
                       ? "accent"
@@ -406,23 +439,43 @@ export function PredictionsPanel({
             >
               <AppIcon
                 name={
-                  alreadyPredictedSelectedOver
-                    ? "checkCircle"
-                    : noOpenOvers
-                      ? "lock"
-                      : "clock"
+                  loadError
+                    ? "alertCircle"
+                    : alreadyPredictedSelectedOver
+                      ? "checkCircle"
+                      : noOpenOvers
+                        ? "lock"
+                        : "clock"
                 }
                 size="xs"
               />
               {loadingState
                 ? "Syncing..."
-                : noOpenOvers
-                  ? "Closed"
-                  : alreadyPredictedSelectedOver
-                    ? "Submitted"
-                    : "Open Now"}
+                : loadError
+                  ? "Error"
+                  : noOpenOvers
+                    ? "Closed"
+                    : alreadyPredictedSelectedOver
+                      ? "Submitted"
+                      : "Open Now"}
             </Badge>
           </div>
+
+          {loadError && (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/40 bg-danger/10 p-3.5 text-xs text-danger"
+            >
+              <span className="inline-flex items-center gap-2 font-medium">
+                <AppIcon name="alertCircle" size="xs" />
+                {loadError}
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => void retryLoad()}>
+                <AppIcon name="refresh" size="xs" />
+                Retry
+              </Button>
+            </div>
+          )}
 
           {/* Over Picker Strip — past overs visibly LOCKED, upcoming overs selectable */}
           {!loadingState && (
