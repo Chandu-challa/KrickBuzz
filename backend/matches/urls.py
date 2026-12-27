@@ -9,6 +9,7 @@ from matches.views import (
     MatchDetailView,
     MatchListView,
     MatchSimulateView,
+    TournamentStandingsView,
 )
 from predictions.views import (
     MatchLeaderboardView,
@@ -18,6 +19,7 @@ from predictions.views import (
 
 urlpatterns = [
     path("", MatchListView.as_view(), name="matches-list"),
+    path("standings", TournamentStandingsView.as_view(), name="matches-standings"),
     path("<str:match_id>", MatchDetailView.as_view(), name="matches-detail"),
     path("<str:match_id>/balls", MatchBallsView.as_view(), name="matches-balls"),
     path("<str:match_id>/simulate", MatchSimulateView.as_view(), name="matches-simulate"),

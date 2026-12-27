@@ -15,7 +15,11 @@ from matches.serializers import (
     MatchSummarySerializer,
     SimulateActionSerializer,
 )
-from matches.services import compute_innings_stats, record_delivery
+from matches.services import (
+    compute_innings_stats,
+    compute_tournament_standings,
+    record_delivery,
+)
 from realtime.broadcast import serialize_ball_event
 
 
@@ -36,6 +40,21 @@ class MatchListView(APIView):
         # Put 'demo' match first for fast discovery.
         matches.sort(key=lambda m: (0 if m.id == "demo" else 1, m.id))
         return Response({"matches": MatchSummarySerializer(matches, many=True).data})
+
+
+class TournamentStandingsView(APIView):
+    """GET /api/matches/standings — IPL/CREX-style Points Table & verified tournament records."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        data = compute_tournament_standings()
+        return Response(
+            {
+                **data,
+                "note": "Computed strictly from completed persisted tournament matches (excludes continuous demo stream).",
+            }
+        )
 
 
 class MatchDetailView(APIView):

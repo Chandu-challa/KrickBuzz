@@ -7,10 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { fetchMatches } from "@/services/matches";
-import type { MatchSummary } from "@/types/match";
+import { fetchMatches, fetchTournamentStandings } from "@/services/matches";
+import type {
+  MatchSummary,
+  StandingRow,
+  TournamentRecords,
+} from "@/types/match";
 
-type FilterTab = "all" | "LIVE" | "COMPLETED" | "UPCOMING";
+type FilterTab = "all" | "LIVE" | "COMPLETED" | "UPCOMING" | "POINTS";
 
 function MatchCard({ match }: { match: MatchSummary }) {
   const scores = match.innings_scores?.length
@@ -123,15 +127,25 @@ function MatchCard({ match }: { match: MatchSummary }) {
 
 export function MatchesHub() {
   const [matches, setMatches] = React.useState<MatchSummary[]>([]);
+  const [standings, setStandings] = React.useState<StandingRow[]>([]);
+  const [records, setRecords] = React.useState<TournamentRecords | null>(null);
   const [filter, setFilter] = React.useState<FilterTab>("all");
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let active = true;
-    fetchMatches()
-      .then((res) => {
-        if (active) setMatches(res.matches);
+    Promise.all([
+      fetchMatches(),
+      fetchTournamentStandings().catch(() => null),
+    ])
+      .then(([res, stRes]) => {
+        if (!active) return;
+        setMatches(res.matches);
+        if (stRes) {
+          setStandings(stRes.standings);
+          setRecords(stRes.records);
+        }
       })
       .catch((err: unknown) => {
         if (active) {
@@ -156,6 +170,7 @@ export function MatchesHub() {
 
   const tabs: Array<{ id: FilterTab; label: string; count: number }> = [
     { id: "all", label: "All Fixtures", count: matches.length },
+    { id: "POINTS", label: "Points Table", count: standings.length },
     { id: "LIVE", label: "Live", count: liveMatches.length },
     { id: "COMPLETED", label: "Past Results", count: pastMatches.length },
     { id: "UPCOMING", label: "Upcoming", count: upcomingMatches.length },
@@ -241,8 +256,191 @@ export function MatchesHub() {
         </Card>
       )}
 
+      {/* Tournament Highlights Strip (100% DB-derived) */}
+      {!loading && !error && records && (
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          <Card className="p-4">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Tournament Matches
+            </p>
+            <p className="mt-1 font-mono text-2xl font-extrabold text-ink">
+              {records.completed_matches}
+              <span className="ml-1.5 text-xs font-medium text-ink-muted">
+                done · {records.upcoming_matches} left
+              </span>
+            </p>
+          </Card>
+          <Card className="p-4">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Clubs &amp; Squads
+            </p>
+            <p className="mt-1 font-mono text-2xl font-extrabold text-accent">
+              {standings.length}
+              <span className="ml-1.5 text-xs font-medium text-ink-muted">
+                × 11 XI
+              </span>
+            </p>
+          </Card>
+          <Card className="p-4">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Highest Team Score
+            </p>
+            <p className="mt-1 font-mono text-xl font-extrabold text-highlight">
+              {records.highest_team_score
+                ? `${records.highest_team_score.runs}/${records.highest_team_score.wickets}`
+                : "—"}
+            </p>
+            <p className="truncate text-[11px] text-ink-secondary">
+              {records.highest_team_score
+                ? `${records.highest_team_score.short_name || records.highest_team_score.team} (${records.highest_team_score.overs} ov)`
+                : "No results yet"}
+            </p>
+          </Card>
+          <Card className="p-4">
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Highest Successful Chase
+            </p>
+            <p className="mt-1 font-mono text-xl font-extrabold text-accent">
+              {records.highest_chase_score
+                ? `${records.highest_chase_score.runs}/${records.highest_chase_score.wickets}`
+                : "—"}
+            </p>
+            <p className="truncate text-[11px] text-ink-secondary">
+              {records.highest_chase_score
+                ? `${records.highest_chase_score.short_name || records.highest_chase_score.team} (Tgt ${records.highest_chase_score.target})`
+                : "No chases yet"}
+            </p>
+          </Card>
+        </div>
+      )}
+
       {!loading && !error && matches.length > 0 && (
         <div className="space-y-10">
+          {(filter === "all" || filter === "POINTS") && standings.length > 0 && (
+            <section className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AppIcon name="trophy" size="sm" tone="highlight" />
+                  <h2 className="text-lg font-extrabold text-ink">
+                    Tournament Points Table
+                  </h2>
+                </div>
+                <span className="text-xs text-ink-muted">
+                  2 pts win · 1 pt tie · ranked by Pts &amp; NRR (excludes continuous demo)
+                </span>
+              </div>
+
+              <Card className="overflow-hidden p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[680px] text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-border bg-elevated/60 text-[10.5px] uppercase tracking-wider text-ink-muted">
+                        <th className="px-4 py-3 font-semibold">#</th>
+                        <th className="px-4 py-3 font-semibold">Team (XI)</th>
+                        <th className="px-3 py-3 text-center font-semibold">P</th>
+                        <th className="px-3 py-3 text-center font-semibold">W</th>
+                        <th className="px-3 py-3 text-center font-semibold">L</th>
+                        <th className="px-3 py-3 text-center font-semibold">T</th>
+                        <th className="px-3 py-3 text-center font-semibold">Pts</th>
+                        <th className="px-3 py-3 text-right font-semibold">NRR</th>
+                        <th className="px-3 py-3 text-right font-semibold">Best</th>
+                        <th className="px-4 py-3 text-right font-semibold">Form</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border">
+                      {standings.map((row) => (
+                        <tr
+                          key={row.team_id}
+                          className="transition-colors hover:bg-elevated/40"
+                        >
+                          <td className="px-4 py-3.5 font-mono font-bold text-ink-muted">
+                            {row.rank}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <Link
+                              href={`/teams/${row.team_id}`}
+                              className="flex items-center gap-2.5 font-bold text-ink hover:text-accent"
+                            >
+                              <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-white p-0.5">
+                                {row.logo_url ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={row.logo_url}
+                                    alt={row.name}
+                                    className="h-full w-full object-contain"
+                                  />
+                                ) : (
+                                  <span className="font-mono text-[10px] font-extrabold text-[#081525]">
+                                    {row.short_name}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="truncate">{row.name}</span>
+                              <span className="shrink-0 rounded-md border border-border bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
+                                {row.player_count}
+                              </span>
+                            </Link>
+                          </td>
+                          <td className="px-3 py-3.5 text-center font-mono text-ink-secondary">
+                            {row.played}
+                          </td>
+                          <td className="px-3 py-3.5 text-center font-mono font-bold text-accent">
+                            {row.won}
+                          </td>
+                          <td className="px-3 py-3.5 text-center font-mono font-bold text-danger">
+                            {row.lost}
+                          </td>
+                          <td className="px-3 py-3.5 text-center font-mono text-ink-muted">
+                            {row.tied}
+                          </td>
+                          <td className="px-3 py-3.5 text-center font-mono text-sm font-extrabold text-highlight">
+                            {row.points}
+                          </td>
+                          <td
+                            className={`px-3 py-3.5 text-right font-mono font-semibold ${
+                              row.nrr > 0
+                                ? "text-accent"
+                                : row.nrr < 0
+                                  ? "text-danger"
+                                  : "text-ink-muted"
+                            }`}
+                          >
+                            {row.nrr > 0 ? "+" : ""}
+                            {row.nrr.toFixed(3)}
+                          </td>
+                          <td className="px-3 py-3.5 text-right font-mono text-ink-secondary">
+                            {row.highest_score_display}
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="flex justify-end gap-1">
+                              {row.recent_form.length === 0 ? (
+                                <span className="font-mono text-ink-muted">—</span>
+                              ) : (
+                                row.recent_form.map((f, i) => (
+                                  <span
+                                    key={`${row.team_id}-f-${i}`}
+                                    className={`flex h-5 w-5 items-center justify-center rounded font-mono text-[10px] font-extrabold ${
+                                      f === "W"
+                                        ? "bg-accent/20 text-accent"
+                                        : f === "L"
+                                          ? "bg-danger/20 text-danger"
+                                          : "bg-elevated text-ink-muted"
+                                    }`}
+                                  >
+                                    {f}
+                                  </span>
+                                ))
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </Card>
+            </section>
+          )}
           {(filter === "all" || filter === "LIVE") && liveMatches.length > 0 && (
             <section className="space-y-4">
               <div className="flex items-center gap-2">

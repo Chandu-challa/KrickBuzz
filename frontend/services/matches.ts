@@ -1,5 +1,16 @@
 import { apiRequest } from "@/services/api";
-import type { BallEvent, MatchDetailResponse, MatchSummary } from "@/types/match";
+import type {
+  BallEvent,
+  MatchDetailResponse,
+  MatchSummary,
+  TournamentStandingsResponse,
+} from "@/types/match";
+
+export function fetchTournamentStandings(): Promise<TournamentStandingsResponse> {
+  return apiRequest<TournamentStandingsResponse>("/api/matches/standings", {
+    cache: "no-store",
+  });
+}
 
 export function fetchMatches(status?: string): Promise<{ matches: MatchSummary[] }> {
   const qs = status ? `?status=${encodeURIComponent(status)}` : "";

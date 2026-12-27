@@ -6,7 +6,9 @@ from predictions.models import Prediction
 
 
 class PredictionSubmitSerializer(serializers.Serializer):
-    innings = serializers.IntegerField(min_value=1, max_value=20)
+    # Match PositiveSmallIntegerField DB limit (32767) so endless 'demo' rollover
+    # (e.g. innings 195+) always accepts valid predictions.
+    innings = serializers.IntegerField(min_value=1, max_value=32767)
     over = serializers.IntegerField(min_value=1, max_value=50)
     bucket = serializers.ChoiceField(choices=Prediction.Bucket.choices)
 

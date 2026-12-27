@@ -21,9 +21,29 @@ interface PredictionsPanelProps {
   matchId: string;
   token: string | null;
   lastSeq: number;
+  currentOverNumber?: number;
+  currentOverRuns?: number;
+  currentOverLegalBalls?: number;
+  userRank?: number | null;
+  userPoints?: number | null;
 }
 
-export function PredictionsPanel({ matchId, token, lastSeq }: PredictionsPanelProps) {
+function liveBucketForRuns(runs: number): PredictionBucket {
+  if (runs <= 5) return "0-5";
+  if (runs <= 10) return "6-10";
+  return "11+";
+}
+
+export function PredictionsPanel({
+  matchId,
+  token,
+  lastSeq,
+  currentOverNumber,
+  currentOverRuns = 0,
+  currentOverLegalBalls = 0,
+  userRank = null,
+  userPoints = null,
+}: PredictionsPanelProps) {
   const [selectedBucket, setSelectedBucket] = React.useState<PredictionBucket>("6-10");
   const [nextOpen, setNextOpen] = React.useState({ innings: 1, over: 1 });
   const [predictions, setPredictions] = React.useState<PredictionRecord[]>([]);
@@ -51,6 +71,24 @@ export function PredictionsPanel({ matchId, token, lastSeq }: PredictionsPanelPr
   const alreadyPredictedOpenOver = predictions.some(
     (p) => p.innings === nextOpen.innings && p.over === nextOpen.over
   );
+  const scoredCount = predictions.filter((p) => p.is_scored).length;
+  const exactHits = predictions.filter((p) => p.is_scored && p.points === 10).length;
+  const totalPredPoints =
+    userPoints ?? predictions.reduce((sum, p) => sum + (p.is_scored ? p.points : 0), 0);
+  const trackingBucket = liveBucketForRuns(currentOverRuns);
+  const overProgressPct = Math.min(100, Math.round((currentOverLegalBalls / 6) * 100));
+  const overEndingSoon =
+    typeof currentOverNumber === "number" && currentOverLegalBalls >= 4;
+
+  // Clear stale error/lock banner automatically when the open over advances.
+  const prevOpenKeyRef = React.useRef(`${nextOpen.innings}-${nextOpen.over}`);
+  React.useEffect(() => {
+    const key = `${nextOpen.innings}-${nextOpen.over}`;
+    if (prevOpenKeyRef.current !== key) {
+      prevOpenKeyRef.current = key;
+      setFeedback((prev) => (prev?.tone === "error" ? null : prev));
+    }
+  }, [nextOpen.innings, nextOpen.over]);
 
   const handleSubmit = async () => {
     if (!token) return;
@@ -114,6 +152,80 @@ export function PredictionsPanel({ matchId, token, lastSeq }: PredictionsPanelPr
 
   return (
     <div className="space-y-6">
+      {/* Live Over Tracker & Quick Stats (CREX-style scenario context) */}
+      <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
+        {typeof currentOverNumber === "number" && (
+          <Card className="space-y-3 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AppIcon name="live" size="xs" tone="accent" pulse />
+                <span className="text-xs font-bold uppercase tracking-wider text-accent">
+                  Live Over {currentOverNumber} Tracker
+                </span>
+              </div>
+              <Badge
+                variant={
+                  trackingBucket === "11+"
+                    ? "highlight"
+                    : trackingBucket === "6-10"
+                      ? "accent"
+                      : "neutral"
+                }
+              >
+                Tracking: {trackingBucket} runs
+              </Badge>
+            </div>
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="font-mono text-2xl font-extrabold tabular-nums text-ink">
+                {currentOverRuns}{" "}
+                <span className="text-sm font-medium text-ink-muted">
+                  runs ({currentOverLegalBalls}/6 legal balls)
+                </span>
+              </p>
+              {overEndingSoon && !alreadyPredictedOpenOver && (
+                <span className="rounded-lg border border-highlight/40 bg-highlight/10 px-2 py-0.5 text-[11px] font-semibold text-highlight">
+                  Over {nextOpen.over} opening soon!
+                </span>
+              )}
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-elevated">
+              <div
+                className="h-full rounded-full bg-accent transition-all duration-300"
+                style={{ width: `${overProgressPct}%` }}
+              />
+            </div>
+          </Card>
+        )}
+
+        <Card className="grid grid-cols-3 gap-2 p-5 text-center">
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Points
+            </p>
+            <p className="mt-1 font-mono text-xl font-extrabold text-highlight">
+              {totalPredPoints}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Rank
+            </p>
+            <p className="mt-1 font-mono text-xl font-extrabold text-accent">
+              {userRank ? `#${userRank}` : "—"}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10.5px] font-semibold uppercase tracking-wider text-ink-muted">
+              Exact
+            </p>
+            <p className="mt-1 font-mono text-xl font-extrabold text-ink">
+              {exactHits}
+              <span className="text-xs font-normal text-ink-muted">/{scoredCount}</span>
+            </p>
+          </div>
+        </Card>
+      </div>
+
       <Card className="space-y-5 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">

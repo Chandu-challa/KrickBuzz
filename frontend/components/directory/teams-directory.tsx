@@ -8,7 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { fetchTeams } from "@/services/directory";
+import { fetchTournamentStandings } from "@/services/matches";
 import type { TeamSummary } from "@/types/directory";
+import type { StandingRow } from "@/types/match";
 
 const PAGE_SIZE = 12;
 
@@ -17,6 +19,7 @@ export function TeamsDirectory() {
   const [country, setCountry] = React.useState("");
   const [page, setPage] = React.useState(1);
   const [teams, setTeams] = React.useState<TeamSummary[]>([]);
+  const [standingsMap, setStandingsMap] = React.useState<Record<number, StandingRow>>({});
   const [total, setTotal] = React.useState(0);
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -26,11 +29,19 @@ export function TeamsDirectory() {
     const timer = window.setTimeout(() => {
       setLoading(true);
       setError(null);
-      fetchTeams({ q: query, country, page, page_size: PAGE_SIZE })
-        .then((res) => {
+      Promise.all([
+        fetchTeams({ q: query, country, page, page_size: PAGE_SIZE }),
+        fetchTournamentStandings().catch(() => null),
+      ])
+        .then(([res, stRes]) => {
           if (!active) return;
           setTeams(res.results);
           setTotal(res.count);
+          if (stRes) {
+            const map: Record<number, StandingRow> = {};
+            for (const row of stRes.standings) map[row.team_id] = row;
+            setStandingsMap(map);
+          }
         })
         .catch((err: unknown) => {
           if (!active) return;
@@ -187,6 +198,26 @@ export function TeamsDirectory() {
                         <Badge variant="neutral">{team.short_name}</Badge>
                       )}
                     </div>
+                    {standingsMap[team.id] && (
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border/70 pt-2 font-mono text-[11px] text-ink-secondary">
+                        <span>
+                          P <strong className="text-ink">{standingsMap[team.id].played}</strong>
+                        </span>
+                        <span className="text-accent">
+                          W <strong>{standingsMap[team.id].won}</strong>
+                        </span>
+                        <span className="text-danger">
+                          L <strong>{standingsMap[team.id].lost}</strong>
+                        </span>
+                        <span className="text-highlight">
+                          {standingsMap[team.id].points} pts
+                        </span>
+                        <span className="text-ink-muted">
+                          NRR {standingsMap[team.id].nrr >= 0 ? "+" : ""}
+                          {standingsMap[team.id].nrr.toFixed(2)}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </Card>
               </Link>

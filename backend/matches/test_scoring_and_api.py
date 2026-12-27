@@ -241,3 +241,46 @@ class SimulatorAndMatchAPITests(TestCase):
         replay_res = self.client.get("/api/matches/demo/balls?since=0")
         self.assertEqual(replay_res.status_code, 200)
         self.assertEqual([b["seq"] for b in replay_res.json()["balls"]], list(range(1, 21)))
+
+    def test_standings_endpoint_computes_points_table_and_records(self):
+        # Seed a real 2-innings completed match (excluding endless demo).
+        m = Match.objects.get(id="fixture-ws-hp")
+        m.overs_limit = 1
+        m.status = Match.Status.LIVE
+        m.save(update_fields=["overs_limit", "status"])
+        Innings.objects.create(
+            match=m,
+            innings_number=1,
+            batting_team=m.team_a,
+            bowling_team=m.team_b,
+            total_runs=14,
+            wickets=1,
+            legal_balls=6,
+            is_completed=True,
+        )
+        Innings.objects.create(
+            match=m,
+            innings_number=2,
+            batting_team=m.team_b,
+            bowling_team=m.team_a,
+            total_runs=16,
+            wickets=2,
+            legal_balls=5,
+            is_completed=True,
+        )
+        m.status = Match.Status.COMPLETED
+        m.save(update_fields=["status"])
+
+        res = self.client.get("/api/matches/standings")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(len(data["standings"]), 5)
+        self.assertTrue(all(row["player_count"] == 11 for row in data["standings"]))
+        leader = data["standings"][0]
+        self.assertEqual(leader["team_id"], m.team_b_id)
+        self.assertEqual(leader["played"], 1)
+        self.assertEqual(leader["won"], 1)
+        self.assertEqual(leader["points"], 2)
+        self.assertGreater(leader["nrr"], 0)
+        self.assertEqual(data["records"]["highest_chase_score"]["runs"], 16)
+        self.assertEqual(data["records"]["highest_team_score"]["runs"], 16)

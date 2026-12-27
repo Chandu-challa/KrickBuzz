@@ -17,7 +17,22 @@ import {
 } from "@/lib/data/preview";
 import { BROADCAST_EASE, wordReveal } from "@/lib/motion";
 import { fetchMatchDetail, fetchMatches } from "@/services/matches";
-import type { BallEvent, InningsSummary, MatchSummary } from "@/types/match";
+import type {
+  BallEvent,
+  BattingRow,
+  BowlingRow,
+  InningsSummary,
+  MatchSummary,
+} from "@/types/match";
+
+function heroBallClass(ball: BallEvent): string {
+  if (ball.is_wicket) return "bg-[#FF5364] text-white";
+  if (ball.batter_runs === 6) return "bg-[#F5B942] text-[#211500]";
+  if (ball.batter_runs === 4) return "bg-[#00D68F] text-[#031C14]";
+  if (!ball.is_legal) return "border border-[#F5B942]/45 bg-[#F5B942]/20 text-[#F5B942]";
+  if (ball.total_runs === 0) return "bg-white/10 text-[#A9B8CA]";
+  return "bg-white/15 text-white";
+}
 
 const safeRise = {
   hidden: { opacity: 1, y: 16 },
@@ -71,61 +86,171 @@ export function LandingContent() {
   // Hydrate the landing hero scorecard & fixtures with REAL live backend data.
   const [liveDemo, setLiveDemo] = React.useState<{
     innings: InningsSummary | null;
+    previousInnings: InningsSummary | null;
     result: string;
     lastSeq: number;
     simRunning: boolean;
-  }>({ innings: null, result: "", lastSeq: 0, simRunning: false });
+    status: string;
+  }>({
+    innings: null,
+    previousInnings: null,
+    result: "",
+    lastSeq: 0,
+    simRunning: false,
+    status: "",
+  });
+  const [heroLoading, setHeroLoading] = React.useState(true);
+  const [heroError, setHeroError] = React.useState(false);
+  const [heroRetry, setHeroRetry] = React.useState(0);
   const [liveFixtures, setLiveFixtures] = React.useState<MatchSummary[]>([]);
+  const [heroRecentBalls, setHeroRecentBalls] = React.useState<BallEvent[]>([]);
+  const [heroBatters, setHeroBatters] = React.useState<BattingRow[]>([]);
+  const [heroBowler, setHeroBowler] = React.useState<BowlingRow | null>(null);
   const [lastHeroBall, setLastHeroBall] = React.useState<BallEvent | null>(null);
+  const mountedRef = React.useRef(true);
 
   React.useEffect(() => {
-    let active = true;
-    Promise.allSettled([fetchMatchDetail("demo"), fetchMatches()]).then(
-      ([demoRes, listRes]) => {
-        if (!active) return;
-        if (demoRes.status === "fulfilled") {
-          setLiveDemo({
-            innings: demoRes.value.match.current_innings,
-            result: demoRes.value.match.result_summary ?? "",
-            lastSeq: demoRes.value.last_seq,
-            simRunning: demoRes.value.match.simulator_running,
-          });
-          const latest = demoRes.value.recent_balls?.at(-1) ?? null;
-          if (latest) setLastHeroBall(latest);
-        }
-        if (listRes.status === "fulfilled") {
-          const nonDemo = listRes.value.matches.filter((m) => m.id !== "demo");
-          // Show completed thrillers + upcoming first (top 3).
-          nonDemo.sort((a, b) =>
-            a.status === "COMPLETED" && b.status !== "COMPLETED" ? -1 : 1
-          );
-          setLiveFixtures(nonDemo.slice(0, 3));
-        }
-      }
-    );
+    mountedRef.current = true;
     return () => {
-      active = false;
+      mountedRef.current = false;
     };
   }, []);
 
-  const handleHeroBall = React.useCallback((ball: BallEvent) => {
-    setLastHeroBall(ball);
-    setLiveDemo((prev) => ({
-      ...prev,
-      lastSeq: Math.max(prev.lastSeq, ball.seq),
-      simRunning: true,
-      innings: prev.innings
-        ? {
-            ...prev.innings,
-            total_runs: ball.score.total_runs,
-            wickets: ball.score.wickets,
-            legal_balls: ball.score.legal_balls,
-            overs: ball.score.overs,
-            crr: ball.score.crr,
-          }
-        : prev.innings,
-    }));
-  }, []);
+  const applyDemoDetail = React.useCallback(
+    (detail: Awaited<ReturnType<typeof fetchMatchDetail>>) => {
+      const scores = detail.innings ?? [];
+      const curr = detail.match.current_innings;
+      const prevInn =
+        curr && scores.length >= 2
+          ? scores.find((i) => i.innings_number !== curr.innings_number) ?? null
+          : null;
+      setLiveDemo({
+        innings: curr,
+        previousInnings: prevInn,
+        result: detail.match.result_summary ?? "",
+        lastSeq: detail.last_seq,
+        simRunning: detail.match.simulator_running,
+        status: detail.match.status,
+      });
+      const recents = detail.recent_balls ?? [];
+      if (recents.length > 0) {
+        setHeroRecentBalls(recents.slice(-6));
+        setLastHeroBall(recents[recents.length - 1]);
+      }
+      const activeBatters = (detail.current_stats?.batting ?? [])
+        .filter((b) => !b.out)
+        .slice(-2);
+      setHeroBatters(activeBatters);
+      const latest = recents.at(-1) ?? null;
+      const bowlingRows = detail.current_stats?.bowling ?? [];
+      setHeroBowler(
+        latest
+          ? bowlingRows.find((bw) => bw.name === latest.bowler_name) ??
+              bowlingRows.at(-1) ??
+              null
+          : bowlingRows.at(-1) ?? null
+      );
+      setHeroError(false);
+      setHeroLoading(false);
+    },
+    []
+  );
+
+  React.useEffect(() => {
+    let active = true;
+    let detailSucceeded = false;
+    let listSucceeded = false;
+    let settledCount = 0;
+
+    const checkFailed = () => {
+      settledCount += 1;
+      if (active && settledCount === 2 && !detailSucceeded && !listSucceeded) {
+        setHeroError(true);
+        setHeroLoading(false);
+      }
+    };
+
+    // Fire BOTH requests independently so whichever responds first paints the live score immediately!
+    fetchMatches()
+      .then((listRes) => {
+        if (!active) return;
+        listSucceeded = true;
+        const demoMatch = listRes.matches.find((m) => m.id === "demo");
+        if (demoMatch?.current_innings && !detailSucceeded) {
+          const scores = demoMatch.innings_scores ?? [];
+          const prevInn =
+            scores.length >= 2
+              ? scores.find(
+                  (i) => i.innings_number !== demoMatch.current_innings?.innings_number
+                ) ?? null
+              : null;
+          setLiveDemo((prev) => ({
+            ...prev,
+            innings: demoMatch.current_innings,
+            previousInnings: prevInn,
+            result: demoMatch.result_summary ?? "",
+            simRunning: demoMatch.simulator_running,
+            status: demoMatch.status,
+          }));
+          setHeroError(false);
+          setHeroLoading(false);
+        }
+        const nonDemo = listRes.matches.filter((m) => m.id !== "demo");
+        nonDemo.sort((a, b) =>
+          a.status === "COMPLETED" && b.status !== "COMPLETED" ? -1 : 1
+        );
+        setLiveFixtures(nonDemo.slice(0, 3));
+      })
+      .catch(() => undefined)
+      .finally(checkFailed);
+
+    fetchMatchDetail("demo")
+      .then((detail) => {
+        if (!active) return;
+        detailSucceeded = true;
+        applyDemoDetail(detail);
+      })
+      .catch(() => undefined)
+      .finally(checkFailed);
+
+    return () => {
+      active = false;
+    };
+  }, [applyDemoDetail, heroRetry]);
+
+  const handleHeroBall = React.useCallback(
+    (ball: BallEvent) => {
+      setLastHeroBall(ball);
+      setHeroRecentBalls((prev) => {
+        if (prev.some((b) => b.seq === ball.seq)) return prev;
+        return [...prev, ball].sort((a, b) => a.seq - b.seq).slice(-6);
+      });
+      setLiveDemo((prev) => ({
+        ...prev,
+        lastSeq: Math.max(prev.lastSeq, ball.seq),
+        simRunning: true,
+        status: "LIVE",
+        innings:
+          prev.innings && prev.innings.innings_number === ball.innings
+            ? {
+                ...prev.innings,
+                total_runs: ball.score.total_runs,
+                wickets: ball.score.wickets,
+                legal_balls: ball.score.legal_balls,
+                overs: ball.score.overs,
+                crr: ball.score.crr,
+              }
+            : prev.innings,
+      }));
+      // Silently refresh batters/bowler & innings rollover stats on live ball.
+      void fetchMatchDetail("demo")
+        .then((fresh) => {
+          if (mountedRef.current) applyDemoDetail(fresh);
+        })
+        .catch(() => undefined);
+    },
+    [applyDemoDetail]
+  );
 
   const { status: heroWsStatus } = useMatchSocket({
     matchId: "demo",
@@ -135,6 +260,7 @@ export function LandingContent() {
   });
 
   const heroInn = liveDemo.innings;
+  const heroPrevInn = liveDemo.previousInnings;
   const heroTeamA = heroInn?.batting_team;
   const heroTeamB = heroInn?.bowling_team;
 
@@ -260,7 +386,7 @@ export function LandingContent() {
             </div>
           </motion.div>
 
-          {/* HERO PREVIEW SCORECARD (with real TeamLogos crests!) */}
+          {/* LIVE HERO SCORECARD (real backend data + WS updates + batters/bowler + last 6 balls) */}
           <motion.div
             id="live"
             variants={safeRise}
@@ -269,27 +395,31 @@ export function LandingContent() {
             transition={{ duration: 0.5, delay: 0.1, ease: "easeOut" }}
             className="lg:col-span-5"
           >
-            <div className="relative overflow-hidden rounded-3xl border border-[#00D68F]/25 bg-[#11243A]/88 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:p-6">
+            <div className="relative overflow-hidden rounded-3xl border border-[#00D68F]/25 bg-[#11243A]/90 p-5 shadow-[0_30px_80px_-20px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:p-6">
               <div className="kb-accent-shimmer-bar pointer-events-none absolute left-0 right-0 top-0 h-[1.5px]" />
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
                 <div className="flex items-center gap-2">
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-[#00D68F]/35 bg-[#00D68F]/15 px-2.5 py-1 text-[10.5px] font-semibold uppercase tracking-wider text-[#00D68F]">
                     <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-[#00D68F]" />
-                    {heroWsStatus === "live" ? "Live Stream Active" : "Demo Match"}
+                    {heroWsStatus === "live"
+                      ? "Live Stream"
+                      : heroInn
+                        ? "Live Score"
+                        : "Demo Match"}
                   </span>
                   <span className="font-mono text-xs text-[#A9B8CA]">
-                    #{liveDemo.lastSeq || "demo"}
+                    {liveDemo.lastSeq > 0 ? `#${liveDemo.lastSeq}` : "#demo"}
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-[#00D68F]">
-                  {heroInn ? `Inn ${heroInn.innings_number}` : "WSS Ready"}
+                  {heroInn ? `Inn ${heroInn.innings_number}` : heroLoading ? "Syncing..." : "WSS Ready"}
                 </span>
               </div>
 
-              <div className="mt-5 space-y-3.5">
-                {/* Team A (LIVE DB data when loaded, preview fallback during cold wake) */}
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#00D68F]/20 bg-[#081525]/70 p-3.5">
+              <div className="mt-4 space-y-3">
+                {/* Batting Team (Live DB data, shimmer while fetching) */}
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#00D68F]/25 bg-[#081525]/75 p-3.5">
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/20 bg-white p-1 shadow-sm">
                       <Image
@@ -308,24 +438,45 @@ export function LandingContent() {
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
-                    <p className="font-mono text-2xl font-extrabold tabular-nums text-white sm:text-3xl">
-                      {heroInn ? `${heroInn.total_runs}/${heroInn.wickets}` : "— / —"}
-                    </p>
-                    <p className="font-mono text-[11px] text-[#A9B8CA]">
-                      {heroInn ? `${heroInn.overs} ov · CRR ${heroInn.crr.toFixed(2)}` : "0.0 ov · CRR —"}
-                    </p>
+                    {heroInn ? (
+                      <>
+                        <p className="font-mono text-2xl font-extrabold tabular-nums text-white sm:text-3xl">
+                          {`${heroInn.total_runs}/${heroInn.wickets}`}
+                        </p>
+                        <p className="font-mono text-[11px] text-[#A9B8CA]">
+                          {`${heroInn.overs} ov · CRR ${heroInn.crr.toFixed(2)}`}
+                        </p>
+                      </>
+                    ) : heroLoading ? (
+                      <div className="space-y-1.5">
+                        <div className="ml-auto h-7 w-20 animate-pulse rounded-lg bg-white/10" />
+                        <div className="ml-auto h-3.5 w-24 animate-pulse rounded bg-white/10" />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setHeroLoading(true);
+                          setHeroError(false);
+                          setHeroRetry((n) => n + 1);
+                        }}
+                        className="rounded-lg border border-[#F5B942]/40 bg-[#F5B942]/15 px-2.5 py-1 text-xs font-semibold text-[#F5B942] hover:bg-[#F5B942]/25"
+                      >
+                        Retry Live Feed
+                      </button>
+                    )}
                   </div>
                 </div>
 
-                {/* Team B */}
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-[#081525]/45 p-3">
+                {/* Bowling / Previous Innings Team */}
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-[#081525]/50 p-3">
                   <div className="flex min-w-0 items-center gap-3">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white p-1 shadow-sm">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/15 bg-white p-1 shadow-sm">
                       <Image
                         src={heroTeamB?.logo_url || HERO_MATCH_PREVIEW.teamB.logo}
                         alt={heroTeamB?.name || HERO_MATCH_PREVIEW.teamB.name}
-                        width={44}
-                        height={44}
+                        width={40}
+                        height={40}
                         className="h-full w-full object-contain"
                       />
                     </span>
@@ -333,34 +484,98 @@ export function LandingContent() {
                       <p className="truncate font-semibold text-[#D6E4F0]">
                         {heroTeamB?.name || HERO_MATCH_PREVIEW.teamB.name}
                       </p>
-                      <p className="text-xs text-[#74869B]">Bowling</p>
+                      <p className="text-[11px] text-[#74869B]">
+                        {heroPrevInn ? `Innings ${heroPrevInn.innings_number}` : "Bowling"}
+                      </p>
                     </div>
                   </div>
-                  <span className="shrink-0 rounded-lg border border-white/10 bg-[#172D46]/80 px-2.5 py-1 font-mono text-[11px] text-[#A9B8CA]">
-                    {liveDemo.result ? "Chasing" : "In field"}
-                  </span>
+                  {heroPrevInn ? (
+                    <div className="shrink-0 text-right">
+                      <p className="font-mono text-sm font-bold tabular-nums text-[#D6E4F0]">
+                        {`${heroPrevInn.total_runs}/${heroPrevInn.wickets}`}
+                      </p>
+                      <p className="font-mono text-[10px] text-[#74869B]">
+                        {`${heroPrevInn.overs} ov`}
+                      </p>
+                    </div>
+                  ) : (
+                    <span className="shrink-0 rounded-lg border border-white/10 bg-[#172D46]/80 px-2.5 py-1 font-mono text-[11px] text-[#A9B8CA]">
+                      {liveDemo.result ? "Chasing" : "In field"}
+                    </span>
+                  )}
                 </div>
 
-                {/* Latest live ball ticker */}
-                {lastHeroBall && (
-                  <div className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-[#071626] px-3 py-2 text-xs">
-                    <span
-                      className={`flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg font-mono text-xs font-extrabold ${
-                        lastHeroBall.is_wicket
-                          ? "bg-[#FF5364] text-white"
-                          : lastHeroBall.batter_runs === 6
-                            ? "bg-[#F5B942] text-[#211500]"
-                            : lastHeroBall.batter_runs === 4
-                              ? "bg-[#00D68F] text-[#031C14]"
-                              : "bg-white/10 text-white"
-                      }`}
-                    >
-                      {lastHeroBall.label}
+                {/* Live Chase / Target strip */}
+                {liveDemo.result && (
+                  <p className="rounded-xl border border-[#F5B942]/30 bg-[#F5B942]/10 px-3 py-1.5 text-center font-mono text-[11px] font-semibold text-[#F5B942]">
+                    {liveDemo.result}
+                  </p>
+                )}
+
+                {/* Active Crease mini-scorecard (Batters + Bowler) */}
+                {(heroBatters.length > 0 || heroBowler) && (
+                  <div className="grid gap-1.5 rounded-xl border border-white/10 bg-[#081525]/60 p-3 text-xs">
+                    {heroBatters.map((bat, idx) => (
+                      <div key={bat.name} className="flex items-center justify-between gap-2">
+                        <span className="truncate font-medium text-[#D6E4F0]">
+                          {bat.name}
+                          {idx === heroBatters.length - 1 ? (
+                            <span className="ml-1 text-[#00D68F]">*</span>
+                          ) : null}
+                        </span>
+                        <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-white">
+                          {bat.runs}
+                          <span className="font-normal text-[#74869B]"> ({bat.balls})</span>
+                        </span>
+                      </div>
+                    ))}
+                    {heroBowler && (
+                      <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/10 pt-1.5">
+                        <span className="truncate text-[#A9B8CA]">{heroBowler.name}</span>
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[#F5B942]">
+                          {`${heroBowler.wickets}/${heroBowler.runs} (${heroBowler.overs})`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Last 6 balls ribbon */}
+                {heroRecentBalls.length > 0 && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#071626] px-3 py-2">
+                    <span className="shrink-0 text-[10px] font-semibold uppercase tracking-wider text-[#74869B]">
+                      Recent
                     </span>
-                    <p className="truncate text-[#D6E4F0]">
+                    <div className="flex items-center gap-1.5 overflow-x-auto">
+                      {heroRecentBalls.map((b) => (
+                        <span
+                          key={b.seq}
+                          title={`Over ${b.over_number}.${b.ball_in_over} — ${b.commentary}`}
+                          className={`flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md px-1 font-mono text-[11px] font-extrabold ${heroBallClass(b)}`}
+                        >
+                          {b.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Latest live ball commentary */}
+                {lastHeroBall && (
+                  <div className="flex items-start gap-2 rounded-xl border border-white/10 bg-[#071626]/80 px-3 py-2 text-[11.5px]">
+                    <span className="shrink-0 font-mono font-bold text-[#00D68F]">
+                      {lastHeroBall.over_number}.{lastHeroBall.ball_in_over}
+                    </span>
+                    <p className="line-clamp-2 text-[#D6E4F0]">
                       {lastHeroBall.commentary}
                     </p>
                   </div>
+                )}
+
+                {heroError && !heroInn && (
+                  <p className="text-center text-[11px] text-[#F5B942]">
+                    Live backend is waking up — click Retry or open the Match Centre.
+                  </p>
                 )}
               </div>
 

@@ -1142,6 +1142,19 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           matchId={match.id}
           token={session?.token ?? null}
           lastSeq={balls.length > 0 ? balls[balls.length - 1].seq : 0}
+          currentOverNumber={currentOverNum}
+          currentOverRuns={thisOverRuns}
+          currentOverLegalBalls={inn ? inn.legal_balls % 6 : 0}
+          userRank={
+            session
+              ? leaderboard.find((e) => e.user_id === session.user.id)?.rank ?? null
+              : null
+          }
+          userPoints={
+            session
+              ? leaderboard.find((e) => e.user_id === session.user.id)?.points ?? null
+              : null
+          }
         />
       )}
 

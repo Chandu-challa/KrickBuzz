@@ -3,14 +3,16 @@
 from django.db.models import Sum
 
 from matches.models import Ball, Match
-from matches.services import compute_innings_stats
+from matches.services import compute_innings_stats, compute_tournament_standings
 
 
 def build_match_context(match: Match) -> dict:
-    """Return a clean JSON-serializable snapshot of verified match facts."""
+    """Return a clean JSON-serializable snapshot of verified match & tournament facts."""
     innings_list = list(
-        match.innings.select_related("batting_team", "bowling_team").order_by("innings_number")
+        match.innings.select_related("batting_team", "bowling_team")
+        .order_by("-innings_number")[:2]
     )
+    innings_list.reverse()
     current = next(
         (i for i in innings_list if i.innings_number == match.current_innings_number),
         innings_list[-1] if innings_list else None,
@@ -55,6 +57,14 @@ def build_match_context(match: Match) -> dict:
 
     last_ball = recent_balls[-1] if recent_balls else None
 
+    # Verified tournament standings & records from persisted completed matches.
+    tournament = compute_tournament_standings()
+    team_records = [
+        row
+        for row in tournament["standings"]
+        if row["team_id"] in {match.team_a_id, match.team_b_id}
+    ]
+
     return {
         "match_id": match.id,
         "status": match.status,
@@ -84,9 +94,12 @@ def build_match_context(match: Match) -> dict:
         "over_totals": over_totals,
         "last_ball": last_ball,
         "recent_balls": recent_balls,
+        "tournament_records": tournament["records"],
+        "tournament_standings": tournament["standings"],
+        "team_records": team_records,
         "unavailable_data_note": (
             "Weather, pitch moisture, stadium attendance/crowd size, toss decision, "
-            "umpires, win probability, player career statistics, and future outcomes "
-            "are NOT stored in the database and are unavailable."
+            "umpires, win probability, external historical stadium records, player career "
+            "statistics, and future outcomes are NOT stored in the database and are unavailable."
         ),
     }

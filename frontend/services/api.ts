@@ -54,10 +54,19 @@ export async function apiRequest<T>(
         body
       );
     }
-    const message =
-      typeof body === "object" && body !== null && "detail" in body
-        ? String((body as { detail: unknown }).detail)
-        : `Request failed with status ${response.status}`;
+    let message = `Request failed with status ${response.status}`;
+    if (typeof body === "object" && body !== null) {
+      if ("detail" in body && body.detail) {
+        message = String((body as { detail: unknown }).detail);
+      } else {
+        const firstEntry = Object.entries(body as Record<string, unknown>)[0];
+        if (firstEntry) {
+          const [field, val] = firstEntry;
+          const text = Array.isArray(val) ? val.join(" ") : String(val);
+          message = `${field}: ${text}`;
+        }
+      }
+    }
     throw new ApiError(message, response.status, body);
   }
 

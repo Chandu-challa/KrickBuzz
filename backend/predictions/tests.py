@@ -165,3 +165,26 @@ class PredictionsAndLeaderboardAPITests(TestCase):
         )
         self.assertEqual(me.status_code, 200)
         self.assertEqual(me.json()["next_open"], {"innings": 1, "over": 2})
+
+    def test_high_innings_number_allowed_for_continuous_demo_match(self):
+        # Continuous demo matches roll far past innings 20 (e.g. innings 195).
+        self.demo.current_innings_number = 195
+        self.demo.save(update_fields=["current_innings_number"])
+        token = self._login("fan1@example.com")
+        res = self.client.post(
+            "/api/matches/demo/predictions",
+            {"innings": 195, "over": 14, "bucket": "6-10"},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.json()["prediction"]["innings"], 195)
+        self.assertEqual(res.json()["prediction"]["over"], 14)
+
+        dup = self.client.post(
+            "/api/matches/demo/predictions",
+            {"innings": 195, "over": 14, "bucket": "11+"},
+            format="json",
+            HTTP_AUTHORIZATION=f"Bearer {token}",
+        )
+        self.assertEqual(dup.status_code, 409)

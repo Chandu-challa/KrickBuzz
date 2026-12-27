@@ -438,3 +438,182 @@ def compute_innings_stats(innings: Innings) -> dict:
     ]
 
     return {"batting": batting_rows, "bowling": bowling_rows}
+
+
+def compute_tournament_standings() -> dict:
+    """
+    Compute IPL/CREX-style Points Table & verified tournament records strictly from
+    persisted COMPLETED matches and Innings rows (never fabricated, excludes endless 'demo').
+    """
+    from django.db.models import Count
+
+    teams = list(
+        Team.objects.annotate(
+            player_count=Count("squad_entries__player", distinct=True)
+        ).order_by("name", "id")
+    )
+    table: dict[int, dict] = {
+        t.id: {
+            "team_id": t.id,
+            "name": t.name,
+            "short_name": t.short_name,
+            "country": t.country,
+            "logo_url": t.logo_url,
+            "player_count": t.player_count,
+            "played": 0,
+            "won": 0,
+            "lost": 0,
+            "tied": 0,
+            "points": 0,
+            "runs_for": 0,
+            "balls_for": 0,
+            "runs_against": 0,
+            "balls_against": 0,
+            "highest_score": 0,
+            "highest_score_display": "—",
+            "recent_form": [],
+        }
+        for t in teams
+    }
+
+    all_matches = list(
+        Match.objects.exclude(id="demo")
+        .select_related("team_a", "team_b")
+        .prefetch_related("innings__batting_team", "innings__bowling_team")
+        .order_by("updated_at", "id")
+    )
+    completed_matches = [m for m in all_matches if m.status == Match.Status.COMPLETED]
+    upcoming_count = sum(1 for m in all_matches if m.status == Match.Status.UPCOMING)
+    live_count = Match.objects.filter(status=Match.Status.LIVE).count()
+
+    highest_team_score: dict | None = None
+    highest_chase_score: dict | None = None
+    venue_counts: dict[str, int] = defaultdict(int)
+
+    for m in completed_matches:
+        innings_list = sorted(m.innings.all(), key=lambda i: i.innings_number)
+        if len(innings_list) < 2:
+            continue
+        inn1, inn2 = innings_list[0], innings_list[1]
+        if m.venue:
+            venue_counts[m.venue] += 1
+
+        # Record highest team totals across completed matches.
+        for inn_idx, inn in ((1, inn1), (2, inn2)):
+            entry = table.get(inn.batting_team_id)
+            if entry and inn.total_runs > entry["highest_score"]:
+                entry["highest_score"] = inn.total_runs
+                entry["highest_score_display"] = f"{inn.total_runs}/{inn.wickets} ({inn.overs_display})"
+            candidate = {
+                "team": inn.batting_team.name,
+                "short_name": inn.batting_team.short_name,
+                "runs": inn.total_runs,
+                "wickets": inn.wickets,
+                "overs": inn.overs_display,
+                "venue": m.venue,
+                "match_id": m.id,
+                "innings": inn_idx,
+            }
+            if highest_team_score is None or inn.total_runs > highest_team_score["runs"]:
+                highest_team_score = candidate
+
+        t1 = table.get(inn1.batting_team_id)
+        t2 = table.get(inn2.batting_team_id)
+        if not t1 or not t2:
+            continue
+
+        # Standard cricket NRR uses full overs quota when a team is bowled out (10 wickets).
+        max_balls = m.overs_limit * 6
+        inn1_balls_for_nrr = max_balls if inn1.wickets >= 10 else max(1, inn1.legal_balls)
+        inn2_balls_for_nrr = max_balls if inn2.wickets >= 10 else max(1, inn2.legal_balls)
+
+        t1["played"] += 1
+        t2["played"] += 1
+        t1["runs_for"] += inn1.total_runs
+        t1["balls_for"] += inn1_balls_for_nrr
+        t1["runs_against"] += inn2.total_runs
+        t1["balls_against"] += inn2_balls_for_nrr
+
+        t2["runs_for"] += inn2.total_runs
+        t2["balls_for"] += inn2_balls_for_nrr
+        t2["runs_against"] += inn1.total_runs
+        t2["balls_against"] += inn1_balls_for_nrr
+
+        if inn1.total_runs > inn2.total_runs:
+            t1["won"] += 1
+            t1["points"] += 2
+            t1["recent_form"].append("W")
+            t2["lost"] += 1
+            t2["recent_form"].append("L")
+        elif inn2.total_runs > inn1.total_runs:
+            t2["won"] += 1
+            t2["points"] += 2
+            t2["recent_form"].append("W")
+            t1["lost"] += 1
+            t1["recent_form"].append("L")
+            chase_candidate = {
+                "team": inn2.batting_team.name,
+                "short_name": inn2.batting_team.short_name,
+                "runs": inn2.total_runs,
+                "wickets": inn2.wickets,
+                "overs": inn2.overs_display,
+                "target": inn1.total_runs + 1,
+                "venue": m.venue,
+                "match_id": m.id,
+            }
+            if highest_chase_score is None or inn2.total_runs > highest_chase_score["runs"]:
+                highest_chase_score = chase_candidate
+        else:
+            t1["tied"] += 1
+            t2["tied"] += 1
+            t1["points"] += 1
+            t2["points"] += 1
+            t1["recent_form"].append("T")
+            t2["recent_form"].append("T")
+
+    standings: list[dict] = []
+    for row in table.values():
+        rr_for = (row["runs_for"] / (row["balls_for"] / 6)) if row["balls_for"] > 0 else 0.0
+        rr_against = (
+            (row["runs_against"] / (row["balls_against"] / 6))
+            if row["balls_against"] > 0
+            else 0.0
+        )
+        nrr = round(rr_for - rr_against, 3) if row["played"] > 0 else 0.0
+        standings.append(
+            {
+                "team_id": row["team_id"],
+                "name": row["name"],
+                "short_name": row["short_name"],
+                "country": row["country"],
+                "logo_url": row["logo_url"],
+                "player_count": row["player_count"],
+                "played": row["played"],
+                "won": row["won"],
+                "lost": row["lost"],
+                "tied": row["tied"],
+                "points": row["points"],
+                "nrr": nrr,
+                "highest_score": row["highest_score"],
+                "highest_score_display": row["highest_score_display"],
+                "recent_form": row["recent_form"][-5:],
+            }
+        )
+
+    standings.sort(
+        key=lambda r: (-r["points"], -r["nrr"], -r["won"], -r["highest_score"], r["name"])
+    )
+    for idx, row in enumerate(standings, start=1):
+        row["rank"] = idx
+
+    return {
+        "standings": standings,
+        "records": {
+            "completed_matches": len(completed_matches),
+            "upcoming_matches": upcoming_count,
+            "live_matches": live_count,
+            "highest_team_score": highest_team_score,
+            "highest_chase_score": highest_chase_score,
+            "venue_completed_counts": dict(venue_counts),
+        },
+    }

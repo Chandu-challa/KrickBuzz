@@ -18,7 +18,8 @@ interface AskEntry {
 
 const STARTER_QUESTIONS = [
   "How many runs has the team scored?",
-  "What is the current run rate?",
+  "Ground info, highest chase & highest team score?",
+  "Who leads the points table?",
   "Who is the top scorer?",
   "What happened on the last ball?",
   "What is the weather at the stadium?",

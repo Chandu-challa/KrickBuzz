@@ -102,3 +102,49 @@ export interface MatchDetailResponse {
   recent_balls: BallEvent[];
   last_seq: number;
 }
+
+export interface StandingRow {
+  rank: number;
+  team_id: number;
+  name: string;
+  short_name: string;
+  country: string;
+  logo_url: string;
+  player_count: number;
+  played: number;
+  won: number;
+  lost: number;
+  tied: number;
+  points: number;
+  nrr: number;
+  highest_score: number;
+  highest_score_display: string;
+  recent_form: Array<"W" | "L" | "T">;
+}
+
+export interface TournamentRecordScore {
+  team: string;
+  short_name: string;
+  runs: number;
+  wickets: number;
+  overs: string;
+  venue: string;
+  match_id: string;
+  target?: number;
+  innings?: number;
+}
+
+export interface TournamentRecords {
+  completed_matches: number;
+  upcoming_matches: number;
+  live_matches: number;
+  highest_team_score: TournamentRecordScore | null;
+  highest_chase_score: TournamentRecordScore | null;
+  venue_completed_counts: Record<string, number>;
+}
+
+export interface TournamentStandingsResponse {
+  standings: StandingRow[];
+  records: TournamentRecords;
+  note: string;
+}

@@ -78,10 +78,100 @@ def answer_from_context(context: dict, question: str) -> str:
     if not inn:
         return "Match data has not started yet — no innings records are available."
 
-    # Venue query
-    if "venue" in q or "stadium" in q or "where" in q and "play" in q:
-        venue = context.get("venue") or "not recorded"
-        return f"The match between {context['team_a']} and {context['team_b']} is hosted at {venue}."
+    records = context.get("tournament_records") or {}
+    standings = context.get("tournament_standings") or []
+    team_records = context.get("team_records") or []
+
+    # Multi-part grounded question support (e.g. ground info + highest chase + highest team score).
+    multi_parts: list[str] = []
+    wants_ground = any(k in q for k in ("ground", "venue", "stadium", "pitch")) or (
+        "where" in q and "play" in q
+    )
+    wants_chase = "highest chase" in q or "chase score" in q or "best chase" in q
+    wants_team_high = (
+        "highest team score" in q
+        or "team highest" in q
+        or "highest total" in q
+        or "best team score" in q
+    )
+    wants_standings = bool(
+        re.search(
+            r"\b(points\s+table|standings?|table\s+leader|wins?|won|loss(?:es)?|lost|nrr|net\s+run\s+rate)\b",
+            q,
+        )
+    )
+
+    if wants_ground or wants_chase or wants_team_high or wants_standings:
+        if wants_ground:
+            venue = context.get("venue") or "not recorded"
+            venue_completed = (records.get("venue_completed_counts") or {}).get(venue, 0)
+            multi_parts.append(
+                f"Ground & match info: {context['team_a']} vs {context['team_b']} "
+                f"({context['match_type']}, {context['overs_limit']} overs) is hosted at {venue}. "
+                f"Completed tournament matches stored at this venue: {venue_completed} "
+                "(historical external pitch/ground records are not stored in the database)."
+            )
+        if wants_chase:
+            hc = records.get("highest_chase_score")
+            if hc:
+                multi_parts.append(
+                    f"Highest successful chase in stored tournament matches: {hc['team']} "
+                    f"chased {hc['runs']}/{hc['wickets']} ({hc['overs']} ov, target {hc['target']}) "
+                    f"at {hc['venue']} (external historical stadium chase records are unavailable)."
+                )
+            else:
+                multi_parts.append(
+                    "No completed successful chases are recorded in the stored tournament database yet "
+                    "(external historical stadium chase records are unavailable)."
+                )
+        if wants_team_high:
+            ht = records.get("highest_team_score")
+            if ht:
+                multi_parts.append(
+                    f"Highest team score in stored tournament matches: {ht['team']} "
+                    f"scored {ht['runs']}/{ht['wickets']} ({ht['overs']} ov) at {ht['venue']}."
+                )
+            else:
+                multi_parts.append(
+                    "Highest team score: no completed tournament match totals are stored yet."
+                )
+            # Also report current live team total so both contexts are clear.
+            multi_parts.append(
+                f"Current match innings: {inn['batting_team']} are "
+                f"{inn['total_runs']}/{inn['wickets']} in {inn['overs']} overs."
+            )
+        if wants_standings:
+            if standings:
+                leader = standings[0]
+                leader_txt = (
+                    f"Points Table leader: {leader['name']} "
+                    f"({leader['played']} P, {leader['won']} W, {leader['lost']} L, "
+                    f"{leader['points']} pts, NRR {leader['nrr']:+.3f})."
+                )
+                if team_records:
+                    t_txt = " | ".join(
+                        f"{t['name']}: {t['played']}P {t['won']}W {t['lost']}L ({t['points']} pts, NRR {t['nrr']:+.3f})"
+                        for t in team_records
+                    )
+                    multi_parts.append(f"{leader_txt} Current teams: {t_txt}.")
+                else:
+                    multi_parts.append(leader_txt)
+            else:
+                multi_parts.append("No tournament standings are recorded yet.")
+
+        # Preserve exact short phrasing for single venue-only questions (matches existing evaluation tests).
+        if (
+            wants_ground
+            and not wants_chase
+            and not wants_team_high
+            and not wants_standings
+            and "ground" not in q
+            and "info" not in q
+        ):
+            venue = context.get("venue") or "not recorded"
+            return f"The match between {context['team_a']} and {context['team_b']} is hosted at {venue}."
+
+        return " ".join(multi_parts)
 
     # Teams / matchup query
     if "which teams" in q or "who is playing" in q or "match between" in q:

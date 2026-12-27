@@ -183,6 +183,19 @@ class AskMatchAPITests(TestCase):
         self.assertEqual(down_res["source"], "grounded_fallback")
         self.assertIn("14.00", down_res["answer"])
 
+    def test_multipart_ground_chase_and_team_high_question(self):
+        with patch("ai_services.services.get_ai_provider", return_value=None):
+            res = ask_the_match(
+                match=self.match,
+                question="can you explain about match ground info what is the highest chase score here and what is the team highest team score",
+            )
+        self.assertEqual(res["source"], "grounded_fallback")
+        ans = res["answer"].lower()
+        self.assertIn("central stadium, hyderabad", ans)
+        self.assertIn("chase", ans)
+        self.assertIn("highest team score", ans)
+        self.assertIn("14/1", ans)
+
 
 class AsyncCommentaryAndModerationTests(TestCase):
     def setUp(self):
