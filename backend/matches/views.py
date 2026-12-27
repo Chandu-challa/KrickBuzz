@@ -105,10 +105,17 @@ class MatchDetailView(APIView):
             else (Ball.objects.filter(match=match).aggregate(m=Max("seq"))["m"] or 0)
         )
 
+        display_innings_map = {
+            inn.innings_number: idx + 1 for idx, inn in enumerate(innings_list)
+        }
         return Response(
             {
                 "match": MatchSummarySerializer(match).data,
-                "innings": InningsSummarySerializer(innings_list, many=True).data,
+                "innings": InningsSummarySerializer(
+                    innings_list,
+                    many=True,
+                    context={"display_innings_map": display_innings_map},
+                ).data,
                 "innings_stats": innings_stats,
                 "current_stats": stats,
                 "recent_balls": recent_balls,

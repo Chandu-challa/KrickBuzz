@@ -69,8 +69,11 @@ class InningsSummarySerializer(serializers.ModelSerializer):
         ]
 
     def get_display_innings(self, obj: Innings) -> int:
-        # Continuous demo rolls over 1,2 -> 3,4 -> ... -> 195,196.
-        # Display cleanly as 1 (1st Innings) or 2 (2nd Innings).
+        # Derive 1st vs 2nd innings strictly from the active match pair
+        # (never rely on odd/even parity, which inverts after off-phase demo rollovers).
+        pair_map = self.context.get("display_innings_map") or {}
+        if obj.innings_number in pair_map:
+            return pair_map[obj.innings_number]
         return 1 if obj.innings_number % 2 == 1 else 2
 
 
@@ -113,16 +116,30 @@ class MatchSummarySerializer(serializers.ModelSerializer):
             return cached
         return sorted(obj.innings.all(), key=lambda i: i.innings_number)
 
+    def _display_innings_map(self, obj: Match) -> dict[int, int]:
+        innings_list = self._ordered_innings(obj)
+        pair = innings_list[-2:] if len(innings_list) > 2 else innings_list
+        return {inn.innings_number: idx + 1 for idx, inn in enumerate(pair)}
+
     def get_current_innings(self, obj: Match):
         inn = next(
             (i for i in self._ordered_innings(obj) if i.innings_number == obj.current_innings_number),
             None,
         )
-        return InningsSummarySerializer(inn).data if inn else None
+        if not inn:
+            return None
+        return InningsSummarySerializer(
+            inn, context={"display_innings_map": self._display_innings_map(obj)}
+        ).data
 
     def get_innings_scores(self, obj: Match):
         innings_list = self._ordered_innings(obj)
-        return InningsSummarySerializer(innings_list[-2:] if len(innings_list) > 2 else innings_list, many=True).data
+        pair = innings_list[-2:] if len(innings_list) > 2 else innings_list
+        return InningsSummarySerializer(
+            pair,
+            many=True,
+            context={"display_innings_map": self._display_innings_map(obj)},
+        ).data
 
     def get_result_summary(self, obj: Match) -> str:
         return compute_match_result(obj, self._ordered_innings(obj))

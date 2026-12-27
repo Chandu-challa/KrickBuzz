@@ -380,6 +380,47 @@ export function MatchCentre({ matchId }: { matchId: string }) {
   const inn = match.current_innings;
   const allInnings = detail.innings ?? [];
   const headerInnings = allInnings.slice(-2);
+  const pairFirst = headerInnings.length >= 2 ? headerInnings[0] : null;
+  const pairSecond = headerInnings.length >= 2 ? headerInnings[1] : null;
+  const mainDisplayInnings =
+    pairFirst && inn
+      ? inn.innings_number === pairFirst.innings_number
+        ? 1
+        : 2
+      : 1;
+
+  // Derive live chase target, balls remaining, result, and RRR synchronously
+  // from the active pair so WebSocket ticks never go out of sync by 1 ball.
+  let liveResultSummary = match.result_summary ?? "";
+  let liveRrr: number | null = typeof match.rrr === "number" ? match.rrr : null;
+  if (pairFirst && pairSecond && pairFirst.is_completed) {
+    if (pairSecond.is_completed) {
+      if (pairSecond.total_runs > pairFirst.total_runs) {
+        const wktsLeft = Math.max(1, 10 - pairSecond.wickets);
+        liveResultSummary = `${pairSecond.batting_team.name} won by ${wktsLeft} wicket${wktsLeft !== 1 ? "s" : ""}`;
+      } else if (pairFirst.total_runs > pairSecond.total_runs) {
+        const margin = pairFirst.total_runs - pairSecond.total_runs;
+        liveResultSummary = `${pairFirst.batting_team.name} won by ${margin} run${margin !== 1 ? "s" : ""}`;
+      } else {
+        liveResultSummary = "Match tied";
+      }
+      liveRrr = null;
+    } else {
+      const target = pairFirst.total_runs + 1;
+      const runsNeeded = target - pairSecond.total_runs;
+      const ballsLeft = Math.max(0, match.overs_limit * 6 - pairSecond.legal_balls);
+      if (runsNeeded <= 0) {
+        const wktsLeft = Math.max(1, 10 - pairSecond.wickets);
+        liveResultSummary = `${pairSecond.batting_team.name} won by ${wktsLeft} wicket${wktsLeft !== 1 ? "s" : ""}`;
+        liveRrr = 0;
+      } else {
+        const chasingShort =
+          pairSecond.batting_team.short_name || pairSecond.batting_team.name;
+        liveResultSummary = `Target ${target} · ${chasingShort} need ${runsNeeded} off ${ballsLeft} ball${ballsLeft !== 1 ? "s" : ""}`;
+        liveRrr = ballsLeft > 0 ? Number(((runsNeeded * 6) / ballsLeft).toFixed(2)) : 0;
+      }
+    }
+  }
   const activeInnNumber =
     selectedInnings !== null &&
     allInnings.some((i) => i.innings_number === selectedInnings)
@@ -558,10 +599,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             </span>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-                {(inn?.display_innings ?? ((inn?.innings_number ?? 1) % 2 === 1 ? 1 : 2)) === 1
-                  ? "1st Innings"
-                  : "2nd Innings"}{" "}
-                · Batting
+                {mainDisplayInnings === 1 ? "1st Innings" : "2nd Innings"} · Batting
               </p>
               <h1 className="truncate text-xl font-extrabold text-ink sm:text-2xl">
                 {inn?.batting_team.name ?? match.team_a.name}
@@ -593,13 +631,13 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                   {(inn?.crr ?? 0).toFixed(2)}
                 </strong>
               </span>
-              {typeof match.rrr === "number" && (
+              {typeof liveRrr === "number" && (
                 <>
                   <span>·</span>
                   <span>
                     RRR:{" "}
                     <strong className="text-accent">
-                      {match.rrr.toFixed(2)}
+                      {liveRrr.toFixed(2)}
                     </strong>
                   </span>
                 </>
@@ -652,10 +690,9 @@ export function MatchCentre({ matchId }: { matchId: string }) {
         {headerInnings.length >= 2 && (
           <div className="mt-4 space-y-2.5 border-t border-border/70 pt-4">
             <div className="grid gap-2.5 sm:grid-cols-2">
-              {headerInnings.map((item) => {
+              {headerInnings.map((item, idx) => {
                 const isActiveCard = item.innings_number === activeInnNumber;
-                const displayInn =
-                  item.display_innings ?? (item.innings_number % 2 === 1 ? 1 : 2);
+                const displayInn = headerInnings.length >= 2 ? idx + 1 : 1;
                 return (
                   <button
                     key={item.innings_number}
@@ -689,7 +726,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                 );
               })}
             </div>
-            {match.result_summary && (
+            {liveResultSummary && (
               <div
                 className={`rounded-xl border px-3.5 py-2 text-center text-xs font-bold sm:text-sm ${
                   match.status === "COMPLETED"
@@ -697,7 +734,7 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                     : "border-accent/35 bg-accent/10 text-accent"
                 }`}
               >
-                {match.result_summary}
+                {liveResultSummary}
               </div>
             )}
           </div>
