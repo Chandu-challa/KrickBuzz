@@ -3,9 +3,11 @@ import type {
   AskMatchResponse,
   ChatMessageItem,
   LeaderboardEntry,
+  MilestonePredictionRecord,
   MyPredictionsResponse,
   PredictionBucket,
   PredictionRecord,
+  ProfilePredictionHistoryResponse,
 } from "@/types/social";
 
 export function submitPrediction(
@@ -23,6 +25,21 @@ export function submitPrediction(
   );
 }
 
+export function submitMilestonePrediction(
+  matchId: string,
+  payload: { innings: number; milestone_overs: 6 | 10 | 15 | 20; bucket: string },
+  token: string
+): Promise<{ milestone_prediction: MilestonePredictionRecord }> {
+  return apiRequest<{ milestone_prediction: MilestonePredictionRecord }>(
+    `/api/matches/${encodeURIComponent(matchId)}/predictions/milestones`,
+    {
+      method: "POST",
+      token,
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
 export function fetchMyPredictions(
   matchId: string,
   token: string
@@ -31,6 +48,15 @@ export function fetchMyPredictions(
     `/api/matches/${encodeURIComponent(matchId)}/predictions/me`,
     { token, cache: "no-store" }
   );
+}
+
+export function fetchMyPredictionHistory(
+  token: string
+): Promise<ProfilePredictionHistoryResponse> {
+  return apiRequest<ProfilePredictionHistoryResponse>("/api/predictions/me", {
+    token,
+    cache: "no-store",
+  });
 }
 
 export function fetchLeaderboard(

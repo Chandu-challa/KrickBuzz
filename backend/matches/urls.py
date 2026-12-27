@@ -13,6 +13,7 @@ from matches.views import (
 )
 from predictions.views import (
     MatchLeaderboardView,
+    MatchMilestonePredictionCreateView,
     MatchMyPredictionsView,
     MatchPredictionCreateView,
 )
@@ -24,6 +25,7 @@ urlpatterns = [
     path("<str:match_id>/balls", MatchBallsView.as_view(), name="matches-balls"),
     path("<str:match_id>/simulate", MatchSimulateView.as_view(), name="matches-simulate"),
     path("<str:match_id>/predictions", MatchPredictionCreateView.as_view(), name="matches-predictions"),
+    path("<str:match_id>/predictions/milestones", MatchMilestonePredictionCreateView.as_view(), name="matches-predictions-milestones"),
     path("<str:match_id>/predictions/me", MatchMyPredictionsView.as_view(), name="matches-predictions-me"),
     path("<str:match_id>/leaderboard", MatchLeaderboardView.as_view(), name="matches-leaderboard"),
     path("<str:match_id>/chat", MatchChatView.as_view(), name="matches-chat"),

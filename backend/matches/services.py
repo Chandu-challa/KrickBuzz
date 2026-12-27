@@ -345,21 +345,37 @@ def record_delivery(
         match.status = Match.Status.LIVE
         match.save(update_fields=["status", "updated_at"])
 
-    # Score completed over's predictions atomically and schedule leaderboard broadcast post-commit.
+    # Score completed over's predictions & milestones atomically and schedule leaderboard broadcast post-commit.
     leaderboard_event: dict | None = None
-    if applied.over_completed:
-        from predictions.services import get_leaderboard, score_completed_over
+    if applied.over_completed or applied.innings_completed:
+        from predictions.services import (
+            get_leaderboard,
+            score_completed_over,
+            score_milestone_predictions,
+        )
 
-        score_summary = score_completed_over(
+        over_scored = 0
+        score_summary: dict = {"innings": innings.innings_number, "over_number": applied.over_number}
+        if applied.over_completed:
+            score_summary = score_completed_over(
+                match=match,
+                innings=innings,
+                over_number=applied.over_number,
+            )
+            over_scored = score_summary["scored_count"]
+
+        milestone_scored = score_milestone_predictions(
             match=match,
             innings=innings,
             over_number=applied.over_number,
+            over_completed=applied.over_completed,
+            innings_completed=applied.innings_completed,
         )
-        if score_summary["scored_count"] > 0:
+        if over_scored > 0 or milestone_scored > 0:
             leaderboard_event = {
                 "type": "leaderboard",
                 "match_id": match.id,
-                "over_summary": score_summary,
+                "over_summary": {**score_summary, "milestone_scored_count": milestone_scored},
                 "leaderboard": get_leaderboard(match.id),
             }
 

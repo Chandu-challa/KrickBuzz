@@ -112,7 +112,11 @@ export function Navbar() {
           <ThemeToggle />
           {session ? (
             <>
-              <span className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink">
+              <Link
+                href="/profile"
+                title="View profile & prediction history"
+                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent/50 hover:text-accent"
+              >
                 <AppIcon name="user" size="xs" tone="accent" />
                 <span className="max-w-[120px] truncate">{session.user.name}</span>
                 <Badge
@@ -121,7 +125,7 @@ export function Navbar() {
                 >
                   {session.user.role}
                 </Badge>
-              </span>
+              </Link>
               <Button variant="ghost" size="sm" onClick={handleSignOut}>
                 <AppIcon name="logOut" size="xs" />
                 Sign Out
@@ -204,10 +208,14 @@ export function Navbar() {
               )}
               {session ? (
                 <div className="space-y-2.5 border-t border-border pt-3">
-                  <div className="flex items-center justify-between px-2">
+                  <Link
+                    href="/profile"
+                    onClick={() => setOpen(false)}
+                    className="flex items-center justify-between rounded-xl px-2 py-1.5 hover:bg-elevated"
+                  >
                     <span className="flex items-center gap-2 text-sm font-semibold text-ink">
                       <AppIcon name="user" size="xs" tone="accent" />
-                      {session.user.name}
+                      {session.user.name} (Profile)
                     </span>
                     <Badge
                       variant={
@@ -216,7 +224,7 @@ export function Navbar() {
                     >
                       {session.user.role}
                     </Badge>
-                  </div>
+                  </Link>
                   <Button
                     variant="secondary"
                     size="sm"

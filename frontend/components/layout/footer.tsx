@@ -61,6 +61,11 @@ export function Footer() {
                   Create Account
                 </Link>
               </li>
+              <li>
+                <Link href="/profile" className="hover:text-accent">
+                  Prediction History
+                </Link>
+              </li>
             </ul>
           </div>
         </div>
