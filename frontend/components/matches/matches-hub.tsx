@@ -10,7 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { fetchMatches, fetchTournamentStandings } from "@/services/matches";
 import type {
   MatchSummary,
+  PlayoffFixture,
   StandingRow,
+  TournamentMeta,
   TournamentRecords,
 } from "@/types/match";
 
@@ -128,6 +130,8 @@ function MatchCard({ match }: { match: MatchSummary }) {
 export function MatchesHub() {
   const [matches, setMatches] = React.useState<MatchSummary[]>([]);
   const [standings, setStandings] = React.useState<StandingRow[]>([]);
+  const [playoffs, setPlayoffs] = React.useState<PlayoffFixture[]>([]);
+  const [meta, setMeta] = React.useState<TournamentMeta | null>(null);
   const [records, setRecords] = React.useState<TournamentRecords | null>(null);
   const [filter, setFilter] = React.useState<FilterTab>("all");
   const [loading, setLoading] = React.useState(true);
@@ -144,6 +148,8 @@ export function MatchesHub() {
         setMatches(res.matches);
         if (stRes) {
           setStandings(stRes.standings);
+          setPlayoffs(stRes.playoffs ?? []);
+          setMeta(stRes.tournament_meta ?? null);
           setRecords(stRes.records);
         }
       })
@@ -181,13 +187,13 @@ export function MatchesHub() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="space-y-1.5">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">
-            Full Round-Robin Schedule · 5 Clubs · 10 Matchups
+            IPL-Style T20 League · {meta ? `${meta.teams_count} Clubs × 11 XI (${meta.players_total}) · ${meta.league_matches} League + ${meta.playoff_matches} Playoffs` : "5 Clubs · 55 Players · Double Round-Robin"}
           </p>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-            Match Centre Hub
+            Tournament &amp; Match Centre
           </h1>
           <p className="max-w-xl text-sm text-ink-secondary">
-            Watch the live demo stream, review completed two-innings results with full scorecards, and explore every remaining team combination.
+            Double round-robin league (8 matches per team), live Points Table with NRR, Top-4 Playoff Bracket (Q1, Eliminator, Q2, Grand Final), and always-live demo match.
           </p>
         </div>
 
@@ -376,6 +382,14 @@ export function MatchesHub() {
                                 )}
                               </span>
                               <span className="truncate">{row.name}</span>
+                              {row.qualified_top4 && (
+                                <span
+                                  title="Top 4 Playoff Qualification Spot"
+                                  className="shrink-0 rounded bg-accent/20 px-1.5 py-0.5 font-mono text-[9.5px] font-extrabold text-accent"
+                                >
+                                  Q
+                                </span>
+                              )}
                               <span className="shrink-0 rounded-md border border-border bg-elevated px-1.5 py-0.5 font-mono text-[10px] text-ink-muted">
                                 {row.player_count}
                               </span>
@@ -439,6 +453,62 @@ export function MatchesHub() {
                   </table>
                 </div>
               </Card>
+
+              {/* IPL-Style 4-Match Playoff Bracket */}
+              {playoffs.length > 0 && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <AppIcon name="award" size="sm" tone="accent" />
+                      <h3 className="text-base font-extrabold text-ink">
+                        Playoffs Bracket (Top 4 Qualify)
+                      </h3>
+                    </div>
+                    <span className="text-xs text-ink-muted">
+                      Q1 · Eliminator · Q2 · Grand Final
+                    </span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    {playoffs.map((pf) => (
+                      <Card
+                        key={pf.stage}
+                        className={`flex flex-col gap-2.5 p-4 ${
+                          pf.stage === "GRAND FINAL"
+                            ? "border-highlight/45 bg-highlight/5"
+                            : "border-border bg-surface"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <Badge
+                            variant={
+                              pf.stage === "GRAND FINAL"
+                                ? "highlight"
+                                : pf.stage === "ELIMINATOR"
+                                  ? "wicket"
+                                  : "accent"
+                            }
+                          >
+                            {pf.stage}
+                          </Badge>
+                        </div>
+                        <p className="text-[11px] font-medium text-ink-muted">
+                          {pf.title}
+                        </p>
+                        <div className="space-y-1.5 rounded-xl border border-border/70 bg-elevated/40 p-2.5 text-xs font-bold text-ink">
+                          <p className="truncate">{pf.team_a}</p>
+                          <p className="font-mono text-[10px] font-semibold uppercase text-ink-muted">
+                            vs
+                          </p>
+                          <p className="truncate">{pf.team_b}</p>
+                        </div>
+                        <p className="mt-auto text-[11px] leading-snug text-ink-secondary">
+                          {pf.stakes}
+                        </p>
+                      </Card>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           )}
           {(filter === "all" || filter === "LIVE") && liveMatches.length > 0 && (

@@ -487,8 +487,16 @@ export function MatchCentre({ matchId }: { matchId: string }) {
               {match.status}
             </Badge>
             <span className="text-xs font-medium text-ink-secondary">
-              {match.match_type} · {match.venue || "Stadium TBD"}
+              {match.id === "demo"
+                ? `T20 Match #${match.series_match_number ?? 1}`
+                : match.match_type}{" "}
+              · {match.venue || "Stadium TBD"}
             </span>
+            {match.phase_label && match.status === "LIVE" && (
+              <Badge variant={match.phase_label === "POWERPLAY" ? "highlight" : "accent"}>
+                {match.phase_label}
+              </Badge>
+            )}
             {match.simulator_running && (
               <span className="inline-flex items-center gap-1.5 rounded-full border border-accent/35 bg-accent/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
                 <span className="kb-live-dot h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
@@ -532,7 +540,10 @@ export function MatchCentre({ matchId }: { matchId: string }) {
             </span>
             <div className="min-w-0">
               <p className="text-xs font-semibold uppercase tracking-wider text-accent">
-                Innings {inn?.innings_number ?? 1} · Batting
+                {(inn?.display_innings ?? ((inn?.innings_number ?? 1) % 2 === 1 ? 1 : 2)) === 1
+                  ? "1st Innings"
+                  : "2nd Innings"}{" "}
+                · Batting
               </p>
               <h1 className="truncate text-xl font-extrabold text-ink sm:text-2xl">
                 {inn?.batting_team.name ?? match.team_a.name}
@@ -564,6 +575,17 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                   {(inn?.crr ?? 0).toFixed(2)}
                 </strong>
               </span>
+              {typeof match.rrr === "number" && (
+                <>
+                  <span>·</span>
+                  <span>
+                    RRR:{" "}
+                    <strong className="text-accent">
+                      {match.rrr.toFixed(2)}
+                    </strong>
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -594,12 +616,28 @@ export function MatchCentre({ matchId }: { matchId: string }) {
           </div>
         </div>
 
+        {/* Toss / Opening Decision Strip */}
+        {match.toss_summary && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-highlight/25 bg-highlight/5 px-3.5 py-2 text-xs text-ink-secondary">
+            <AppIcon name="award" size="xs" tone="highlight" />
+            <span className="font-semibold text-highlight">Toss:</span>
+            <span>{match.toss_summary}</span>
+            {match.phase_label === "POWERPLAY" && (
+              <span className="ml-auto rounded-md border border-accent/30 bg-accent/10 px-2 py-0.5 text-[10.5px] font-semibold text-accent">
+                Fielding circle: max 2 outside
+              </span>
+            )}
+          </div>
+        )}
+
         {/* BOTH INNINGS SCORES SUMMARY + RESULT / TARGET BANNER */}
         {headerInnings.length >= 2 && (
-          <div className="mt-5 space-y-2.5 border-t border-border/70 pt-4">
+          <div className="mt-4 space-y-2.5 border-t border-border/70 pt-4">
             <div className="grid gap-2.5 sm:grid-cols-2">
               {headerInnings.map((item) => {
                 const isActiveCard = item.innings_number === activeInnNumber;
+                const displayInn =
+                  item.display_innings ?? (item.innings_number % 2 === 1 ? 1 : 2);
                 return (
                   <button
                     key={item.innings_number}
@@ -616,7 +654,8 @@ export function MatchCentre({ matchId }: { matchId: string }) {
                   >
                     <div className="min-w-0">
                       <p className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                        Innings {item.innings_number} {item.is_completed ? "· Completed" : "· Live"}
+                        {displayInn === 1 ? "1st Innings" : "2nd Innings"}{" "}
+                        {item.is_completed ? "· Completed" : "· Live"}
                       </p>
                       <p className="truncate text-sm font-bold text-ink">
                         {item.batting_team.name}

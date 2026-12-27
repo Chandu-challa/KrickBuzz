@@ -67,16 +67,31 @@ def ensure_demo_match() -> Match:
     panthers = Team.objects.filter(external_id="kb-club-himalayan-panthers").first()
     roar = Team.objects.filter(external_id="kb-club-bengal-roar").first()
 
+    # Seed full IPL-style Double Round-Robin League for 5 clubs:
+    # 5 * 4 = 20 league matches (each team plays the other 4 clubs twice — Home & Away).
+    # Existing IDs are preserved untouched so past completed matches remain intact.
     remaining_fixtures = [
         ("fixture-ws-hp", stallions, panthers, Match.MatchType.T20, 20, "Highland Ground, Mumbai"),
         ("fixture-br-df", roar, falcons, Match.MatchType.T20, 20, "Riverfront Arena, Kolkata"),
         ("fixture-kc-br", cobras, roar, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
-        ("fixture-df-ws", falcons, stallions, Match.MatchType.ODI, 50, "Central Stadium, Hyderabad"),
-        ("fixture-df-hp", falcons, panthers, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
+        ("fixture-df-ws", falcons, stallions, Match.MatchType.T20, 20, "Central Stadium, Hyderabad"),
+        ("fixture-df-hp", falcons, panthers, Match.MatchType.T20, 20, "Central Stadium, Hyderabad"),
         ("fixture-ws-kc", stallions, cobras, Match.MatchType.T20, 20, "Harbour Arena, Mumbai"),
-        ("fixture-ws-br", stallions, roar, Match.MatchType.ODI, 50, "Eden Gardens Annex, Kolkata"),
-        ("fixture-hp-kc", panthers, cobras, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
+        ("fixture-ws-br", stallions, roar, Match.MatchType.T20, 20, "Highland Ground, Mumbai"),
+        ("fixture-hp-kc", panthers, cobras, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
         ("fixture-hp-br", panthers, roar, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
+        ("fixture-df-kc", falcons, cobras, Match.MatchType.T20, 20, "Central Stadium, Hyderabad"),
+        # Reverse (away) leg — completes the 20-match double round-robin league stage.
+        ("fixture-hp-ws", panthers, stallions, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
+        ("fixture-df-br", falcons, roar, Match.MatchType.T20, 20, "Central Stadium, Hyderabad"),
+        ("fixture-br-kc", roar, cobras, Match.MatchType.T20, 20, "Riverfront Arena, Kolkata"),
+        ("fixture-ws-df", stallions, falcons, Match.MatchType.T20, 20, "Harbour Arena, Mumbai"),
+        ("fixture-hp-df", panthers, falcons, Match.MatchType.T20, 20, "Mountain View Ground, Dharamshala"),
+        ("fixture-kc-ws", cobras, stallions, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
+        ("fixture-br-ws", roar, stallions, Match.MatchType.T20, 20, "Riverfront Arena, Kolkata"),
+        ("fixture-kc-hp", cobras, panthers, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
+        ("fixture-br-hp", roar, panthers, Match.MatchType.T20, 20, "Riverfront Arena, Kolkata"),
+        ("fixture-kc-df", cobras, falcons, Match.MatchType.T20, 20, "Kalinga Oval, Bhubaneswar"),
     ]
     for fid, ta, tb, mtype, overs_limit, venue in remaining_fixtures:
         if ta and tb and ta.id != tb.id:
@@ -605,9 +620,69 @@ def compute_tournament_standings() -> dict:
     )
     for idx, row in enumerate(standings, start=1):
         row["rank"] = idx
+        row["qualified_top4"] = idx <= 4
+
+    # Derive the 4-match IPL-style Playoff Bracket dynamically from the Top 4 standings.
+    def _team_label(idx: int) -> str:
+        if idx < len(standings):
+            return standings[idx]["name"]
+        return f"Rank #{idx + 1}"
+
+    def _team_short(idx: int) -> str:
+        if idx < len(standings):
+            return standings[idx]["short_name"]
+        return f"R{idx + 1}"
+
+    playoffs = [
+        {
+            "stage": "QUALIFIER 1",
+            "title": "Rank 1 vs Rank 2",
+            "team_a": _team_label(0),
+            "team_a_short": _team_short(0),
+            "team_b": _team_label(1),
+            "team_b_short": _team_short(1),
+            "stakes": "Winner advances directly to Grand Final; loser plays Qualifier 2",
+        },
+        {
+            "stage": "ELIMINATOR",
+            "title": "Rank 3 vs Rank 4",
+            "team_a": _team_label(2),
+            "team_a_short": _team_short(2),
+            "team_b": _team_label(3),
+            "team_b_short": _team_short(3),
+            "stakes": "Winner advances to Qualifier 2; loser is eliminated",
+        },
+        {
+            "stage": "QUALIFIER 2",
+            "title": "Loser Q1 vs Winner Eliminator",
+            "team_a": "Loser of Qualifier 1",
+            "team_a_short": "LQ1",
+            "team_b": "Winner of Eliminator",
+            "team_b_short": "WE",
+            "stakes": "Winner claims the second Grand Final spot",
+        },
+        {
+            "stage": "GRAND FINAL",
+            "title": "Winner Q1 vs Winner Q2",
+            "team_a": "Winner of Qualifier 1",
+            "team_a_short": "WQ1",
+            "team_b": "Winner of Qualifier 2",
+            "team_b_short": "WQ2",
+            "stakes": "Decides the KrikBuzz League Champion",
+        },
+    ]
 
     return {
         "standings": standings,
+        "playoffs": playoffs,
+        "tournament_meta": {
+            "teams_count": len(standings),
+            "players_total": sum(r["player_count"] for r in standings),
+            "league_matches": len(all_matches),
+            "matches_per_team": max(0, (len(standings) - 1) * 2),
+            "playoff_matches": 4,
+            "total_tournament_matches": len(all_matches) + 4,
+        },
         "records": {
             "completed_matches": len(completed_matches),
             "upcoming_matches": upcoming_count,

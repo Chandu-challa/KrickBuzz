@@ -51,11 +51,13 @@ class InningsSummarySerializer(serializers.ModelSerializer):
     bowling_team = MatchTeamSerializer(read_only=True)
     overs = serializers.CharField(source="overs_display", read_only=True)
     crr = serializers.FloatField(source="current_run_rate", read_only=True)
+    display_innings = serializers.SerializerMethodField()
 
     class Meta:
         model = Innings
         fields = [
             "innings_number",
+            "display_innings",
             "batting_team",
             "bowling_team",
             "total_runs",
@@ -66,6 +68,11 @@ class InningsSummarySerializer(serializers.ModelSerializer):
             "is_completed",
         ]
 
+    def get_display_innings(self, obj: Innings) -> int:
+        # Continuous demo rolls over 1,2 -> 3,4 -> ... -> 195,196.
+        # Display cleanly as 1 (1st Innings) or 2 (2nd Innings).
+        return 1 if obj.innings_number % 2 == 1 else 2
+
 
 class MatchSummarySerializer(serializers.ModelSerializer):
     team_a = MatchTeamSerializer(read_only=True)
@@ -73,6 +80,10 @@ class MatchSummarySerializer(serializers.ModelSerializer):
     current_innings = serializers.SerializerMethodField()
     innings_scores = serializers.SerializerMethodField()
     result_summary = serializers.SerializerMethodField()
+    toss_summary = serializers.SerializerMethodField()
+    series_match_number = serializers.SerializerMethodField()
+    phase_label = serializers.SerializerMethodField()
+    rrr = serializers.SerializerMethodField()
 
     class Meta:
         model = Match
@@ -90,6 +101,10 @@ class MatchSummarySerializer(serializers.ModelSerializer):
             "current_innings",
             "innings_scores",
             "result_summary",
+            "toss_summary",
+            "series_match_number",
+            "phase_label",
+            "rrr",
         ]
 
     def _ordered_innings(self, obj: Match) -> list[Innings]:
@@ -111,6 +126,48 @@ class MatchSummarySerializer(serializers.ModelSerializer):
 
     def get_result_summary(self, obj: Match) -> str:
         return compute_match_result(obj, self._ordered_innings(obj))
+
+    def get_toss_summary(self, obj: Match) -> str:
+        innings_list = self._ordered_innings(obj)
+        if not innings_list:
+            return ""
+        # Use the 1st innings of the active match pair (handles continuous demo cleanly).
+        first = innings_list[-2] if len(innings_list) >= 2 else innings_list[0]
+        return f"{first.batting_team.name} elected to bat first (coin toss simulated)"
+
+    def get_series_match_number(self, obj: Match) -> int:
+        return ((max(1, obj.current_innings_number) - 1) // 2) + 1
+
+    def get_phase_label(self, obj: Match) -> str:
+        if obj.status == Match.Status.COMPLETED:
+            return "RESULT"
+        if obj.status == Match.Status.UPCOMING:
+            return "UPCOMING"
+        inn = next(
+            (i for i in self._ordered_innings(obj) if i.innings_number == obj.current_innings_number),
+            None,
+        )
+        if not inn:
+            return "UPCOMING"
+        over_num = (inn.legal_balls // 6) + 1
+        if over_num <= 6:
+            return "POWERPLAY"
+        if over_num <= max(10, obj.overs_limit - 5):
+            return "MIDDLE OVERS"
+        return "DEATH OVERS"
+
+    def get_rrr(self, obj: Match) -> float | None:
+        innings_list = self._ordered_innings(obj)
+        if len(innings_list) < 2:
+            return None
+        first, second = innings_list[-2], innings_list[-1]
+        if not first.is_completed or second.is_completed:
+            return None
+        runs_needed = max(0, (first.total_runs + 1) - second.total_runs)
+        balls_left = max(0, obj.overs_limit * 6 - second.legal_balls)
+        if balls_left == 0 or runs_needed == 0:
+            return 0.0
+        return round((runs_needed * 6) / balls_left, 2)
 
 
 class SimulateActionSerializer(serializers.Serializer):

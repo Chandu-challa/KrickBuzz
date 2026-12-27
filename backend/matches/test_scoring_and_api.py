@@ -284,3 +284,18 @@ class SimulatorAndMatchAPITests(TestCase):
         self.assertGreater(leader["nrr"], 0)
         self.assertEqual(data["records"]["highest_chase_score"]["runs"], 16)
         self.assertEqual(data["records"]["highest_team_score"]["runs"], 16)
+        # Verify full IPL-style 20-match double round-robin + 4-match playoff bracket.
+        self.assertEqual(data["tournament_meta"]["league_matches"], 20)
+        self.assertEqual(data["tournament_meta"]["matches_per_team"], 8)
+        self.assertEqual(data["tournament_meta"]["playoff_matches"], 4)
+        self.assertEqual(data["tournament_meta"]["total_tournament_matches"], 24)
+        self.assertEqual(
+            [p["stage"] for p in data["playoffs"]],
+            ["QUALIFIER 1", "ELIMINATOR", "QUALIFIER 2", "GRAND FINAL"],
+        )
+        # Verify clean display_innings (1 / 2), toss_summary, phase_label, and RRR.
+        detail_demo = self.client.get("/api/matches/demo").json()
+        self.assertIn("toss_summary", detail_demo["match"])
+        self.assertIn("phase_label", detail_demo["match"])
+        self.assertIn("series_match_number", detail_demo["match"])
+        self.assertIn(detail_demo["innings"][0]["display_innings"], {1, 2})

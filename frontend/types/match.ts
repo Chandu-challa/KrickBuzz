@@ -8,6 +8,7 @@ export interface MatchTeam {
 
 export interface InningsSummary {
   innings_number: number;
+  display_innings?: number;
   batting_team: MatchTeam;
   bowling_team: MatchTeam;
   total_runs: number;
@@ -32,6 +33,10 @@ export interface MatchSummary {
   current_innings: InningsSummary | null;
   innings_scores?: InningsSummary[];
   result_summary?: string;
+  toss_summary?: string;
+  series_match_number?: number;
+  phase_label?: string;
+  rrr?: number | null;
 }
 
 export interface BallEvent {
@@ -120,6 +125,26 @@ export interface StandingRow {
   highest_score: number;
   highest_score_display: string;
   recent_form: Array<"W" | "L" | "T">;
+  qualified_top4?: boolean;
+}
+
+export interface PlayoffFixture {
+  stage: string;
+  title: string;
+  team_a: string;
+  team_a_short: string;
+  team_b: string;
+  team_b_short: string;
+  stakes: string;
+}
+
+export interface TournamentMeta {
+  teams_count: number;
+  players_total: number;
+  league_matches: number;
+  matches_per_team: number;
+  playoff_matches: number;
+  total_tournament_matches: number;
 }
 
 export interface TournamentRecordScore {
@@ -145,6 +170,8 @@ export interface TournamentRecords {
 
 export interface TournamentStandingsResponse {
   standings: StandingRow[];
+  playoffs?: PlayoffFixture[];
+  tournament_meta?: TournamentMeta;
   records: TournamentRecords;
   note: string;
 }
